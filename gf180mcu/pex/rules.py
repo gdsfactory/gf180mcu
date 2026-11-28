@@ -29,6 +29,7 @@ capacitance aF/µm²; perimeter and side-overlap aF/µm; sidewall in Magic form,
 from __future__ import annotations
 
 from gfpex.gfpex import (
+    CapacitanceFittingFactors,
     CapacitanceInfo,
     ComputedLayerInfo,
     ComputedLayerKind,
@@ -1419,6 +1420,52 @@ def _build_parasitics(tech: Techfile) -> None:
             in_layer_name="Metal4", out_layer_name="Metal5", capacitance=34.954
         )
     )
+
+    # BEGIN fitted capacitance factors: FasterCap Maxwell matrices of 3000 generated
+    # designs (pind-gnn capacitance_fit, gfpex shielding terms); median
+    # |log(gfpex / FasterCap)| coupling 0.243, substrate 0.152
+    ci.fitting_factors = CapacitanceFittingFactors(
+        sidewall_scaling_factor=0.95045,
+        sidewall_fringing_exponent=1.06875,
+        fringe_shielding_factor=3.24201,
+        substrate_fringe_shielding_factor=3.94019,
+        sidewall_total_factor=1.02743,
+        sidewall_total_exponent=0.809966,
+        sidewall_shielded_factor=-4.99998,
+        sidewall_shielded_exponent=0.922612,
+        sidewall_offset=-0.153168,
+        overlap_total_factor=1.14303,
+        overlap_total_exponent=0.937452,
+        overlap_shielded_factor=3.76288,
+        overlap_shielded_exponent=0.303726,
+        overlap_offset=0.00499108,
+        halo_total_factor=0.296386,
+        halo_total_exponent=1.36376,
+        halo_shielded_factor=0.391237,
+        halo_shielded_exponent=1.28088,
+        halo_offset=0.754343,
+        halo_length_total_factor=1.40459,
+        halo_length_total_exponent=1.2107,
+        halo_length_shielded_factor=1.46098,
+        halo_length_shielded_exponent=1.19356,
+        halo_length_offset=-0.0478702,
+        substrate_overlap_total_factor=0.949245,
+        substrate_overlap_total_exponent=0.653697,
+        substrate_overlap_shielded_factor=1.28361,
+        substrate_overlap_shielded_exponent=0.859407,
+        substrate_overlap_offset=-0.0300521,
+        substrate_halo_total_factor=0.774213,
+        substrate_halo_total_exponent=0.795855,
+        substrate_halo_shielded_factor=0.64285,
+        substrate_halo_shielded_exponent=0.82589,
+        substrate_halo_offset=-0.0237136,
+        substrate_halo_length_total_factor=0.732262,
+        substrate_halo_length_total_exponent=0.957014,
+        substrate_halo_length_shielded_factor=0.577903,
+        substrate_halo_length_shielded_exponent=0.978033,
+        substrate_halo_length_offset=-0.00394589,
+    )
+    # END fitted capacitance factors
 
 
 def _build() -> Techfile:
