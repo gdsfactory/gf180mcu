@@ -4,7 +4,8 @@ Usage::
 
     from gf180mcu.pex.rules import DEFAULT_PEX_RULES_CONFIG
 
-Every value is carried over unchanged from gf-pex ``gfpexconfg/gf180mcuD.py`` (from KPEX);
+Every value except the capacitance fitting factors (FASTERCAP-FIT) is carried over unchanged from gf-pex
+``gfpexconfg/gf180mcuD.py`` (from KPEX);
 ``gf180mcuD.py:<line>`` in a tag refers to that file. A tag on a block comment applies to every number in the
 block; a number with its own trailing tag overrides it.
 
@@ -12,7 +13,7 @@ Provenance tags:
     FOUNDRY <source>   value stated by a GF180MCU PDK document (gf180mcu-pdk.readthedocs.io)
     DERIVED <formula>  computed from other values (C = 8.854·k/t aF/µm², stacked thicknesses, ...)
     ASSUMED <source>   taken from KPEX / Magic's gf180mcuD tech data, no foundry page cited for it
-    PALACE-FIT         fitted with gf-pex benchmarks/palace_benchmark.py (pending: TODO(palace))
+    FASTERCAP-FIT      fitted against FasterCap Maxwell matrices (pind-gnn capacitance_fit)
 
 Units (gfpex techfile): µm; sheet resistance mΩ/sq; contact/via resistance mΩ/cut; area, overlap and substrate
 capacitance aF/µm²; perimeter and side-overlap aF/µm; sidewall in Magic form, `capacitance` aF/µm at a
@@ -1421,6 +1422,7 @@ def _build_parasitics(tech: Techfile) -> None:
         )
     )
 
+    # FASTERCAP-FIT
     # BEGIN fitted capacitance factors: FasterCap Maxwell matrices of 3000 generated
     # designs (pind-gnn capacitance_fit, gfpex shielding terms); median
     # |log(gfpex / FasterCap)| coupling 0.243, substrate 0.152
