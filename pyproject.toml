@@ -49,7 +49,7 @@ docs = [
 lvs = ["gflvs", "kfnetlist", "pymoo>=0.6.0"]  # pymoo: gflvs imports it but only lists it as a dev dep
 tests = ["pytest", "pytest-cov"]
 # inverter design tutorial (notebooks/inverter_design_tutorial.ipynb): schematic, simulation, DRC, LVS, PEX
-tutorial = ["gf180mcu[lvs]", "oxymorph", "gfpex", "circulax", "kweb", "fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
+tutorial = ["gf180mcu[lvs]", "oxymorph", "gfpex", "circulax", "kweb", "starlette<1", "fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
 
 [tool.codespell]
 ignore-words-list = "inout,ags,souce,te,hepl,deivces,accomodate"

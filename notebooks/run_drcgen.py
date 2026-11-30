@@ -27,7 +27,11 @@ def enclosure_violations(
     """Like `outer.enclosing(inner, value)` in the foundry decks: shapes outside `outer` are not checked."""
     # ponytail: drops the foundry decks' extra "inner partly outside outer" term (CO.3/CO.4/DF.4c have it,
     # PL.4 does not); restore per rule when drctesting fixes its helper.
-    return drc_functions.enclosed_by(inner, outer, value=value_um).polygons().merged()
+    return (
+        drc_functions.enclosed_by(inner, outer, value=value_um)
+        .polygons()
+        .merged()
+    )
 
 
 def with_explicit_inverse(method_name: str) -> None:
@@ -36,7 +40,9 @@ def with_explicit_inverse(method_name: str) -> None:
 
     def patched(self, *args):
         is_range = len(args) == 2 and not isinstance(args[1], bool)
-        return original(self, *args, False) if is_range else original(self, *args)
+        return (
+            original(self, *args, False) if is_range else original(self, *args)
+        )
 
     setattr(kdb.Edges, method_name, patched)
 
@@ -51,10 +57,13 @@ if __name__ == "__main__":
     report = drc_module.run(gds_path)
     report.save(report_path)
     rule_names = {
-        category.rdb_id(): category.name() for category in report.each_category()
+        category.rdb_id(): category.name()
+        for category in report.each_category()
     }
     print(
         json.dumps(
-            Counter(rule_names[item.category_id()] for item in report.each_item())
+            Counter(
+                rule_names[item.category_id()] for item in report.each_item()
+            )
         )
     )
