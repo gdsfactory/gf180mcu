@@ -96,10 +96,13 @@ def on(anchor: Op, region: Op) -> LayerOperation:
     return op((anchor & region) | region)
 
 
-def pin(name: str, x: Op) -> DeviceTerminalTemplate:
-    """Electrical terminal template."""
+def pin(name: str, x: Op, contact_landing_layer: str = "") -> DeviceTerminalTemplate:
+    """Electrical terminal template; contact_landing_layer names the PEX rules' layer its contacts land on."""
     return DeviceTerminalTemplate(
-        terminal_name=name, terminal_type=PIN, layer_composed_op=op(x)
+        terminal_name=name,
+        terminal_type=PIN,
+        layer_composed_op=op(x),
+        contact_landing_layer=contact_landing_layer,
     )
 
 
@@ -287,16 +290,20 @@ def mos(name: str, cls: str, gate: Op, sd_imp: Op, tap_imp: Op) -> DeviceTemplat
     """MOSFET (SPICE D G S B); w = w_gate*nf, Drain/Source alternate left to right (Drain_0 leftmost)."""
     sd = ((comp & sd_imp) & grow(gate, SD_REACH)) - poly2
     tap = (comp & tap_imp) & grow(gate, TAP_REACH)
+    # PEX prices a contact by the implant under it (gf180mcu/pex/rules.py contacts)
+    sd_landing, tap_landing = (
+        ("Nplus", "Pplus") if cls.startswith("n") else ("Pplus", "Nplus")
+    )
     return tpl(
         name,
         cls,
         [
-            pin("Drain/Source", on(metal1, sd)),
+            pin("Drain/Source", on(metal1, sd), sd_landing),
             # contacted metal1 gate pads only: metal1 merely crossing poly (rails, straps) must not join Gate.
             # TODO(gflvs): a gate contacted only on poly2 gets no Gate (poly2 isn't traced; verify R2).
-            pin("Gate", ((metal1 & contact) & poly2) & grow(gate, GATE_REACH)),
+            pin("Gate", ((metal1 & contact) & poly2) & grow(gate, GATE_REACH), "Poly2"),
             # TODO(gflvs): Bulk is a tap within TAP_REACH only; substrate/well bulk isn't modelled (verify R3).
-            pin("Bulk", on(metal1, tap)),
+            pin("Bulk", on(metal1, tap), tap_landing),
         ],
         [
             par("l", poly2 & grow(gate, GATE_REACH), "length"),

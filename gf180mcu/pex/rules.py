@@ -609,7 +609,7 @@ def _build_process_stack(tech: Techfile) -> None:
                 z=0.312,
                 reference="fox",
                 contact_above=Contact(
-                    name="M1-Nplus",
+                    name="m1_nsd_con",
                     layer_below="Nplus",
                     metal_above="Metal1",
                     thickness=0.9361,
@@ -628,7 +628,7 @@ def _build_process_stack(tech: Techfile) -> None:
                 z=0.312,
                 reference="fox",
                 contact_above=Contact(
-                    name="M1-Pplus",
+                    name="m1_psd_con",
                     layer_below="Pplus",
                     metal_above="Metal1",
                     thickness=0.9361,
@@ -658,7 +658,7 @@ def _build_process_stack(tech: Techfile) -> None:
                 z=0.32,
                 thickness=0.2,
                 contact_above=Contact(
-                    name="M1-Poly",
+                    name="m1_poly_con",
                     layer_below="Poly2",
                     metal_above="Metal1",
                     thickness=0.4299,
