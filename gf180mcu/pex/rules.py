@@ -908,7 +908,7 @@ def _build_parasitics(tech: Techfile) -> None:
     # FOUNDRY elec_specs_5_2 (gf180mcuD.py:848-856)
     ri.contacts.append(
         ContactResistance(
-            contact_name="M1-Nplus",
+            contact_name="m1_nsd_con",
             device_layer_name="Nplus",
             layer_above="Metal1",
             resistance=6300,
@@ -916,7 +916,7 @@ def _build_parasitics(tech: Techfile) -> None:
     )
     ri.contacts.append(
         ContactResistance(
-            contact_name="M1-Pplus",
+            contact_name="m1_psd_con",
             device_layer_name="Pplus",
             layer_above="Metal1",
             resistance=5200,
@@ -924,7 +924,7 @@ def _build_parasitics(tech: Techfile) -> None:
     )
     ri.contacts.append(
         ContactResistance(
-            contact_name="M1-Poly",
+            contact_name="m1_poly_con",
             device_layer_name="Poly2",
             layer_above="Metal1",
             resistance=5900,
@@ -933,7 +933,7 @@ def _build_parasitics(tech: Techfile) -> None:
 
     # via resistance (mΩ/CNT)
     # ASSUMED KPEX gf180mcuD.py:859-864
-    ri.vias.append(ViaResistance(via_name="M1-Poly", resistance=5900))
+    ri.vias.append(ViaResistance(via_name="m1_poly_con", resistance=5900))
     ri.vias.append(ViaResistance(via_name="Via1", resistance=4500))
     ri.vias.append(ViaResistance(via_name="Via2", resistance=4500))
     ri.vias.append(ViaResistance(via_name="Via3", resistance=4500))
