@@ -414,8 +414,7 @@ def res(name: str, body: Region, head: Region, ring_imp: Region) -> DeviceTempla
             "bulk",
             on_routing_layer(metal1, (comp & ring_imp) & grow(body, RES_RING_REACH)),
         ),
-        width="r_width",
-        length="r_length",
+        sizes=(("r_width", "width"), ("r_length", "length")),
     )
 
 
@@ -427,8 +426,7 @@ def metal_res(name: str, metal: object, marker: object) -> DeviceTemplate:
         name,
         metal_layer & marker_layer,
         electrical_pin("r1/r0", heads),
-        width="r_width",
-        length="r_length",
+        sizes=(("r_width", "width"), ("r_length", "length")),
     )
 
 
