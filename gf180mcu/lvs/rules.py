@@ -115,14 +115,12 @@ def par(name: str, x: Op, extractor: str) -> DeviceParameterTemplate:
 
 def tpl(
     name: str,
-    cls: str,
     terms: Sequence[DeviceTerminalTemplate],
     params: Sequence[DeviceParameterTemplate],
 ) -> DeviceTemplate:
-    """Device template."""
+    """Device template; `name` is the device's one name: its SPICE model, which is also its pcell name."""
     return DeviceTemplate(
         device_name=name,
-        device_class_name=cls,
         device_terminal_template=list(terms),
         device_parameter_template=list(params),
     )
@@ -286,17 +284,18 @@ LAYER_CONNECTIVITY: dict[LayerKey, list[LayerKey]] = connectivity(
 # Terminal names are the PCell logical pin names (Drain, Gate, ...; the pins group indexed Drain_k ports).
 
 
-def mos(name: str, cls: str, gate: Op, sd_imp: Op, tap_imp: Op) -> DeviceTemplate:
+def mos(name: str, gate: Op, sd_imp: Op, tap_imp: Op) -> DeviceTemplate:
     """MOSFET (SPICE D G S B); w = w_gate*nf, Drain/Source alternate left to right (Drain_0 leftmost)."""
     sd = ((comp & sd_imp) & grow(gate, SD_REACH)) - poly2
     tap = (comp & tap_imp) & grow(gate, TAP_REACH)
     # PEX prices a contact by the implant under it (gf180mcu/pex/rules.py contacts)
     sd_landing, tap_landing = (
-        ("Nplus", "Pplus") if cls.startswith("n") else ("Pplus", "Nplus")
+        ("Nplus", "Pplus")
+        if name.startswith("n")
+        else ("Pplus", "Nplus")  # nmos_*, pmos_*
     )
     return tpl(
         name,
-        cls,
         [
             pin("Drain/Source", on(metal1, sd), sd_landing),
             # contacted metal1 gate pads only: metal1 merely crossing poly (rails, straps) must not join Gate.
@@ -320,21 +319,20 @@ pgate = (((poly2 & comp) & pplus) & nwell) - mos_cap_mk
 # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): nfet/pfet with nf>1 don't strap their D/S/G fingers (KLayout sees nf chained devices).
 MOSFET_TEMPLATES = [
     # CONFIDENCE: HIGH
-    mos("nmos_3p3", "nfet", ((ngate - dualgate) - nat) - v5_xtor, nplus, pplus),
+    mos("nmos_3p3", ((ngate - dualgate) - nat) - v5_xtor, nplus, pplus),
     # CONFIDENCE: MEDIUM (deck/foundry 5 V std cells only; no 5 V PCell)
-    mos("nmos_5p0", "nfet", ((ngate & dualgate) & v5_xtor) - nat, nplus, pplus),
+    mos("nmos_5p0", ((ngate & dualgate) & v5_xtor) - nat, nplus, pplus),
     # CONFIDENCE: HIGH
-    mos("nmos_6p0", "nfet", ((ngate & dualgate) - nat) - v5_xtor, nplus, pplus),
+    mos("nmos_6p0", ((ngate & dualgate) - nat) - v5_xtor, nplus, pplus),
     # CONFIDENCE: HIGH
-    mos("pmos_3p3", "pfet", (pgate - dualgate) - v5_xtor, pplus, nplus),
+    mos("pmos_3p3", (pgate - dualgate) - v5_xtor, pplus, nplus),
     # CONFIDENCE: MEDIUM (deck/foundry 5 V std cells only; no 5 V PCell)
-    mos("pmos_5p0", "pfet", (pgate & dualgate) & v5_xtor, pplus, nplus),
+    mos("pmos_5p0", (pgate & dualgate) & v5_xtor, pplus, nplus),
     # CONFIDENCE: HIGH
-    mos("pmos_6p0", "pfet", (pgate & dualgate) - v5_xtor, pplus, nplus),
+    mos("pmos_6p0", (pgate & dualgate) - v5_xtor, pplus, nplus),
     # CONFIDENCE: HIGH
     mos(
         "nmos_6p0_nat",
-        "nfet_06v0_nvt",
         ((ngate & nat) & dualgate) - v5_xtor,
         nplus,
         pplus,
@@ -347,7 +345,6 @@ def moscap(name: str, body: Op, imp: Op) -> DeviceTemplate:
     sd = ((comp & imp) & grow(body, MOSCAP_REACH)) - poly2
     return tpl(
         name,
-        "cap_mos",
         [
             pin("gate", ((metal1 & contact) & poly2) & grow(body, MOSCAP_REACH)),
             pin("source_drain", on(metal1, sd)),
@@ -391,7 +388,6 @@ MOSCAP_TEMPLATES = [
 MIM_TEMPLATES = [
     tpl(
         "mim_single_2p0fF",  # deck name (mim_option A, mim_cap 2); PCell model is mim_2p0fF
-        "cap_mim",
         [
             pin("top", (metal3 & fusetop) & cap_mk),
             pin("bottom", metal2 & grow(cap_mk, MIM_BOTTOM_REACH)),
@@ -404,11 +400,10 @@ MIM_TEMPLATES = [
 ]
 
 
-def diode(name: str, cls: str, anode: Op, cathode: Op, body: Op) -> DeviceTemplate:
+def diode(name: str, anode: Op, cathode: Op, body: Op) -> DeviceTemplate:
     """Diode (SPICE anode cathode); area in µm², pj in µm."""
     return tpl(
         name,
-        cls,
         [pin("anode", on(metal1, anode)), pin("cathode", on(metal1, cathode))],
         [par("area", body, "area"), par("pj", body, "perimeter")],
     )
@@ -440,7 +435,6 @@ DIODE_TEMPLATES = [
     # CONFIDENCE: HIGH (flattened PCell)
     diode(
         "np_3p3",
-        "diode_nd2ps",
         ((comp & pplus) & grow(np_k - dualgate, DIODE_TAP_REACH)) - nwell,
         np_k - dualgate,
         np_k - dualgate,
@@ -448,7 +442,6 @@ DIODE_TEMPLATES = [
     # CONFIDENCE: HIGH (flattened PCell)
     diode(
         "np_6p0",
-        "diode_nd2ps",
         ((comp & pplus) & grow(np_k & dualgate, DIODE_TAP_REACH)) - nwell,
         np_k & dualgate,
         np_k & dualgate,
@@ -456,7 +449,6 @@ DIODE_TEMPLATES = [
     # CONFIDENCE: HIGH (flattened PCell)
     diode(
         "pn_3p3",
-        "diode_pd2nw",
         pn_a - dualgate,
         ((comp & nplus) & nwell) & grow(pn_a - dualgate, DIODE_TAP_REACH),
         pn_a - dualgate,
@@ -464,7 +456,6 @@ DIODE_TEMPLATES = [
     # CONFIDENCE: HIGH (flattened PCell)
     diode(
         "pn_6p0",
-        "diode_pd2nw",
         pn_a & dualgate,
         ((comp & nplus) & nwell) & grow(pn_a & dualgate, DIODE_TAP_REACH),
         pn_a & dualgate,
@@ -484,7 +475,6 @@ DIODE_TEMPLATES = [
             # so foundry nwp area/pj don't match the deck.
             diode(
                 f"nwp_{volt}",
-                "diode_nw2ps",
                 tap_to(
                     ((comp & pplus) & grow(v(nwp_key), WELL_DIODE_REACH)) - nwell, nwell
                 ),
@@ -494,7 +484,6 @@ DIODE_TEMPLATES = [
             # CONFIDENCE: MEDIUM (no metal1 at the ports: comp+implant+well only)
             diode(
                 f"dnwpw_{volt}",
-                "diode_pw2dw",
                 ((comp & pplus) & lvpwell) & grow(v(dnwpw_key), WELL_DIODE_REACH),
                 tap_to(
                     (((comp & nplus) & dnwell) & grow(v(dnwpw_key), WELL_DIODE_REACH))
@@ -509,7 +498,6 @@ DIODE_TEMPLATES = [
             # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): diode_dw2ps guard-ring comp is 0.1 wide with contacts outside it.
             diode(
                 f"dnwps_{volt}",
-                "diode_dw2ps",
                 ((comp & pplus) & grow(v(dnwps_key), DW_GUARD_REACH)) - dnwell,
                 (comp & nplus) & v(dnwps_key),
                 # TODO(gflvs): body limited to DW_BODY_REACH from the n+ tap, so large foundry dnwps
@@ -526,7 +514,6 @@ DIODE_TEMPLATES = [
     # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): diode_schematic gives sc_diode area = m*wa*la (anode), the deck the cathode n+ comp.
     diode(
         "sc_diode",
-        "sc_diode",
         sc_a,
         sc_key - grow(sc_a, SC_ANODE_GAP),
         (comp & nplus) & sc_key,
@@ -539,7 +526,6 @@ def res(name: str, body: Op, head: Op, ring_imp: Op) -> DeviceTemplate:
     heads = (head & grow(body, RES_HEAD_REACH)) - res_mk
     return tpl(
         name,
-        "res",
         [
             pin("r1/r0", on(metal1, heads)),
             # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): terminal ↔ pin name mismatch: the res PCells draw the bulk ring but
@@ -559,7 +545,6 @@ def metal_res(name: str, metal: Any, marker: Any) -> DeviceTemplate:
     heads = (m & grow(mk, METAL_RES_HEAD)) - mk
     return tpl(
         name,
-        "res",
         [pin("r1/r0", heads)],
         [
             par("r_length", m & mk, "length"),
