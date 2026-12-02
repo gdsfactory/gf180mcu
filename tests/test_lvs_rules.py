@@ -60,10 +60,7 @@ def test_connectivity_symmetric() -> None:
 
 def test_template_layers_in_pdk() -> None:
     """Every layer used by the rules is a PDK layer."""
-    used = set(rules.LAYER_CONNECTIVITY)
-    for t in rules.DEVICE_TEMPLATES:
-        for x in (*t.device_terminal_template, *t.device_parameter_template):
-            used |= set(rules._leaf_layers(x.layer_composed_op))
+    used = set(rules.LAYER_CONNECTIVITY) | gflvs.template_layers(rules.DEVICE_TEMPLATES)
     assert used <= {(layer.layer, layer.datatype) for layer in LAYER}  # type: ignore[attr-defined]
 
 
@@ -239,7 +236,9 @@ def test_pcell_extracts(
     assert [d.name for d in devices] == [f"{device}_0"]
     (d,) = devices
     assert len(d.terminals) == n_terminals
-    assert {p.name: p.value for p in d.parameters} == pytest.approx(params, rel=1e-3)
+    # "reach" only groups a device's pieces; it is never compared
+    sizes = {p.name: p.value for p in d.parameters if p.name != "reach"}
+    assert sizes == pytest.approx(params, rel=1e-3)
     # terminal names are the PCell's logical pins, its port names where it registers none
     pins = {p.name for p in component.pins} or {p.name for p in component.ports}
     names = {t.name for t in d.terminals}
@@ -299,3 +298,51 @@ def test_resistor_width_any_orientation() -> None:
         [(length, width) for length in lw for width in lw] + [(0.23, 0.23)]
     )
     assert got == expected
+
+
+@pytest.mark.parametrize(
+    ("transistor", "tap_doping", "device", "width"),
+    [(cells.nfet, "p", "nmos_3p3", 0.56), (cells.pfet, "n", "pmos_3p3", 1.12)],
+)
+def test_default_config_extracts_the_tutorial_transistors(
+    transistor: Callable[..., Any],
+    tap_doping: str,
+    device: str,
+    width: float,
+    tmp_path: Path,
+) -> None:
+    """The tutorial's transistor (no guard ring) with a bulk tap below it, as in its inverter, extracts as one
+    4-terminal device with w, l, nf and equivalent drain and source."""
+    import gdsfactory as gf
+
+    from gf180mcu.cells import bulk_tap
+
+    top = gf.Component()
+    top.add_ref(transistor(l_gate=0.28, w_gate=width, grw=0))
+    tap_y = (
+        -width / 2 - 0.23 - 0.34
+    )  # the tutorial's tap: its implant butts the transistor's
+    top.add_ref(bulk_tap(doping=tap_doping, width=2.0)).dmovey(tap_y)
+    if tap_doping == "n":
+        top.add_polygon(
+            [(-1.5, tap_y - 0.8), (1.5, tap_y - 0.8), (1.5, width), (-1.5, width)],
+            layer=LAYER.nwell,
+        )
+    library = gdstk.read_gds(top.write_gds(tmp_path / "transistor.gds"))
+    (cell,) = [c for c in library.top_level() if c.name != "$$$CONTEXT_INFO$$$"]
+    cell.flatten()
+    config = rules.DEFAULT_LVS_CONFIG
+    results = ElectricalDeviceExtractionPolicy().execute(
+        cell, config.device_templates, config.electrical_device_extraction_config
+    )
+    devices = [result.unwrap() for result in results if isinstance(result, Ok)]
+
+    assert [d.name for d in devices] == [f"{device}_0"], results
+    (extracted,) = devices
+    assert {t.name for t in extracted.terminals} == {"Drain", "Source", "Gate", "Bulk"}
+    sizes = {p.name: p.value for p in extracted.parameters}
+    assert {name: sizes[name] for name in ("w", "l", "nf")} == pytest.approx(
+        {"w": width, "l": 0.28, "nf": 1}, rel=1e-3
+    )
+    (template,) = [t for t in config.device_templates if t.device_name == device]
+    assert template.properties["lvs_equivalent_terminals"] == "drain,source"

@@ -21,25 +21,24 @@ Templates come from the verified swarm report `templates-gf180mcu.md`.
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Sequence
-from itertools import pairwise
-from typing import Any
-
-import gdstk
-import numpy as np
-from gflvs import ElectricalDeviceExtractionConfig, LvsConfig, NetlistTracerConfig
-from gflvs.gflvs_schema import (
-    DeviceParameterTemplate,
-    DeviceTemplate,
-    DeviceTerminalTemplate,
-    DeviceTerminalType,
-    LayerGds,
-    LayerOffsetOperation,
-    LayerOperation,
-    LayerRef,
-    LvsRunMode,
+from gflvs import (
+    ElectricalDeviceExtractionConfig,
+    LvsConfig,
+    NetlistTracerConfig,
+    capacitor,
+    device_template,
+    diode,
+    electrical_pin,
+    grow,
+    layer,
+    layer_connectivity,
+    mosfet,
+    on_routing_layer,
+    parameter,
+    resistor,
+    template_layers,
 )
+from gflvs.gflvs_schema import DeviceTemplate, LayerOperation, LayerRef, LvsRunMode
 
 from gf180mcu.layers import LAYER
 
@@ -61,171 +60,47 @@ VERBOSE = False  # True → LvsConfig.verbose=1
 PARAMETER_RELATIVE_TOLERANCE = 1e-3  # relative tolerance for parameter comparison
 
 LayerKey = tuple[int, int]
-Polygons = list[gdstk.Polygon]
-
-# ── Helpers ─────────────────────────────────────────────────────────
-# ponytail: duplicated per PDK repo; move to gflvs when it ships helpers
-PIN = DeviceTerminalType.DEVICE_TERMINAL_TYPE_PIN
-Op = LayerRef | LayerOperation
-
-
-def key(layer: Any) -> LayerKey:
-    """(layer, datatype) of a PDK LAYER member."""
-    return (layer.layer, layer.datatype)
-
-
-def L(layer: Any) -> LayerRef:
-    """LayerRef for a PDK LAYER member."""
-    return LayerRef(layer=LayerGds(layer=layer.layer, datatype=layer.datatype))
-
-
-def op(x: Op) -> LayerOperation:
-    """Wrap a bare LayerRef as a LayerOperation."""
-    return x if isinstance(x, LayerOperation) else LayerOperation(layer_ref_left=x)
-
-
-def grow(x: Op, d: float) -> LayerOperation:
-    """Isotropic sizing by d µm: confines an op to one device's neighbourhood."""
-    return LayerOperation(
-        layer_op_left=op(x), offset_op=LayerOffsetOperation(offset_x=d, offset_y=d)
-    )
-
-
-def on(anchor: Op, region: Op) -> LayerOperation:
-    """Region geometry keyed on the anchor layer, so it binds to routes on that layer."""
-    return op((anchor & region) | region)
-
-
-def pin(name: str, x: Op, contact_landing_layer: str = "") -> DeviceTerminalTemplate:
-    """Electrical terminal template; contact_landing_layer names the PEX rules' layer its contacts land on."""
-    return DeviceTerminalTemplate(
-        terminal_name=name,
-        terminal_type=PIN,
-        layer_composed_op=op(x),
-        contact_landing_layer=contact_landing_layer,
-    )
-
-
-def par(name: str, x: Op, extractor: str) -> DeviceParameterTemplate:
-    """Parameter template; extractor is a gflvs built-in or a PARAMETER_EXTRACTORS name."""
-    return DeviceParameterTemplate(
-        name=name, layer_composed_op=op(x), properties={"extractor": extractor}
-    )
-
-
-def tpl(
-    name: str,
-    terms: Sequence[DeviceTerminalTemplate],
-    params: Sequence[DeviceParameterTemplate],
-) -> DeviceTemplate:
-    """Device template; `name` is the device's one name: its SPICE model, which is also its pcell name."""
-    return DeviceTemplate(
-        device_name=name,
-        device_terminal_template=list(terms),
-        device_parameter_template=list(params),
-    )
-
-
-def _points(polygons: Polygons) -> np.ndarray[Any, Any]:
-    return np.vstack([p.points for p in polygons])
-
-
-def bbox_x(polygons: Polygons) -> float:
-    """X extent of the region (nan if empty)."""
-    return float(np.ptp(_points(polygons)[:, 0])) if polygons else float("nan")
-
-
-def bbox_y(polygons: Polygons) -> float:
-    """Y extent of the region (nan if empty)."""
-    return float(np.ptp(_points(polygons)[:, 1])) if polygons else float("nan")
-
-
-def sum_bbox_y(polygons: Polygons) -> float:
-    """Summed y extent of the region's polygons, e.g. total MOS gate width w_gate*nf (nan if empty)."""
-    return (
-        sum(float(np.ptp(_points([p])[:, 1])) for p in polygons)
-        if polygons
-        else float("nan")
-    )
-
-
-def area(polygons: Polygons) -> float:
-    """Total area of the region (nan if empty)."""
-    return float(sum(p.area() for p in polygons)) if polygons else float("nan")
-
-
-def perimeter(polygons: Polygons) -> float:
-    """Total perimeter of the region (nan if empty)."""
-    return float(sum(p.perimeter() for p in polygons)) if polygons else float("nan")
-
-
-def edge_width(polygons: Polygons) -> float:
-    """Mean long side of thin head/body interface strips: the resistor width in any orientation (nan if empty)."""
-    return (
-        float(np.mean([np.ptp(_points([p]), axis=0).max() for p in polygons]))
-        if polygons
-        else float("nan")
-    )
-
-
-def _leaf_layers(operation: LayerOperation) -> Iterator[LayerKey]:
-    """Every layer an op reads."""
-    for side in ("left", "right"):
-        match operation.WhichOneof(f"layer_{side}"):
-            case None:
-                continue
-            case name if name == f"layer_ref_{side}":
-                layer = getattr(operation, name).layer
-                yield (layer.layer, layer.datatype)
-            case name:
-                yield from _leaf_layers(getattr(operation, name))
-
-
-def connectivity(chains: Iterable[Sequence[Any]]) -> dict[LayerKey, list[LayerKey]]:
-    """Symmetric layer adjacency from chains of PDK layers, e.g. (metal1, via1, metal2)."""
-    neighbours: defaultdict[LayerKey, set[LayerKey]] = defaultdict(set)
-    for chain in chains:
-        for a, b in pairwise(map(key, chain)):
-            neighbours[a].add(b)
-            neighbours[b].add(a)
-    return {layer: sorted(adjacent) for layer, adjacent in neighbours.items()}
-
+Region = LayerRef | LayerOperation
 
 # ── Layers ──────────────────────────────────────────────────────────
 comp, poly2, metal1, metal2, metal3 = (
-    L(LAYER.comp),
-    L(LAYER.poly2),
-    L(LAYER.metal1),
-    L(LAYER.metal2),
-    L(LAYER.metal3),
+    layer(LAYER.comp),
+    layer(LAYER.poly2),
+    layer(LAYER.metal1),
+    layer(LAYER.metal2),
+    layer(LAYER.metal3),
 )
 nplus, pplus, nwell, lvpwell, dnwell = (
-    L(LAYER.nplus),
-    L(LAYER.pplus),
-    L(LAYER.nwell),
-    L(LAYER.lvpwell),
-    L(LAYER.dnwell),
+    layer(LAYER.nplus),
+    layer(LAYER.pplus),
+    layer(LAYER.nwell),
+    layer(LAYER.lvpwell),
+    layer(LAYER.dnwell),
 )
-dualgate, nat, sab, res_mk, resistor = (
-    L(LAYER.dualgate),
-    L(LAYER.nat),
-    L(LAYER.sab),
-    L(LAYER.res_mk),
-    L(LAYER.resistor),
+dualgate, nat, sab, res_mk, resistor_marker = (
+    layer(LAYER.dualgate),
+    layer(LAYER.nat),
+    layer(LAYER.sab),
+    layer(LAYER.res_mk),
+    layer(LAYER.resistor),
 )
 diode_mk, mos_cap_mk, cap_mk, fusetop = (
-    L(LAYER.diode_mk),
-    L(LAYER.mos_cap_mk),
-    L(LAYER.cap_mk),
-    L(LAYER.fusetop),
+    layer(LAYER.diode_mk),
+    layer(LAYER.mos_cap_mk),
+    layer(LAYER.cap_mk),
+    layer(LAYER.fusetop),
 )
-schottky, v5_xtor, contact = L(LAYER.schottky_diode), L(LAYER.v5_xtor), L(LAYER.contact)
+schottky, v5_xtor, contact = (
+    layer(LAYER.schottky_diode),
+    layer(LAYER.v5_xtor),
+    layer(LAYER.contact),
+)
 # deck/foundry well diodes are marked with well_diode_mk; our PCells draw diode_mk instead (P2 below)
-well_mk = diode_mk | L(LAYER.well_diode_mk)
+well_mk = diode_mk | layer(LAYER.well_diode_mk)
 
 MARKER_LAYERS: frozenset[LayerKey] = frozenset(
-    key(layer)
-    for layer in (
+    (marker.layer, marker.datatype)
+    for marker in (
         LAYER.res_mk,
         LAYER.diode_mk,
         LAYER.well_diode_mk,
@@ -247,6 +122,7 @@ NO_MARKER_TEMPLATES: frozenset[str] = frozenset(
 
 # Grow distances (µm). ponytail: tuned on PCell geometry; re-measure if PCell rules change
 GATE_REACH = 1.0  # gate → its poly2 and contacted metal1 gate pads
+MOS_REACH = 1.0  # gate → the bulk tap under its rail (the MOS reach region)
 SD_REACH = 2.0  # gate → S/D comp
 TAP_REACH = 3.0  # gate → bulk tap comp
 MOSCAP_REACH = 1.0  # mos_cap_mk → gate poly2/pads and S/D comp
@@ -259,13 +135,12 @@ DW_BODY_REACH = 2.0  # dw2ps key → dnwell body
 SC_ANODE_GAP = 0.1  # sc_diode: cathode region excludes the anode comp grown by this
 RES_HEAD_REACH = 1.0  # resistor body → its head contacts region
 RES_RING_REACH = 3.0  # resistor body → guard-ring comp
-RES_EDGE = 0.01  # resistor head grown into the body: a strip as long as the body width
 METAL_RES_HEAD = 0.5  # metal*_res marker → metal head beyond it
 
 # Tracer connectivity. The PDK has no Python `connectivity`; chains come from the gf180mcu KLayout LVS deck
 # (gf180mcu.lvs:1061-1084, 1256-1266).
 # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): gf180mcu PDK lacks a Python `connectivity` list.
-LAYER_CONNECTIVITY: dict[LayerKey, list[LayerKey]] = connectivity(
+LAYER_CONNECTIVITY: dict[LayerKey, list[LayerKey]] = layer_connectivity(
     [
         # comp/poly2 not traced: device bodies, would short S/D and resistor heads in any parent cell
         (LAYER.contact, LAYER.metal1),
@@ -284,33 +159,35 @@ LAYER_CONNECTIVITY: dict[LayerKey, list[LayerKey]] = connectivity(
 # Terminal names are the PCell logical pin names (Drain, Gate, ...; the pins group indexed Drain_k ports).
 
 
-def mos(name: str, gate: Op, sd_imp: Op, tap_imp: Op) -> DeviceTemplate:
+def mos(name: str, gate: Region, sd_imp: Region, tap_imp: Region) -> DeviceTemplate:
     """MOSFET (SPICE D G S B); w = w_gate*nf, Drain/Source alternate left to right (Drain_0 leftmost)."""
-    sd = ((comp & sd_imp) & grow(gate, SD_REACH)) - poly2
-    tap = (comp & tap_imp) & grow(gate, TAP_REACH)
+    # well-aware: an nmos's S/D and tap lie outside nwell, a pmos's inside, so a compact layout never lets one
+    # transistor take the other's diffusion
+    in_well = (
+        (lambda region: region - nwell)
+        if name.startswith("n")
+        else (lambda region: region & nwell)
+    )
+    sd = ((comp & in_well(sd_imp)) & grow(gate, SD_REACH)) - poly2
+    tap = (comp & in_well(tap_imp)) & grow(gate, TAP_REACH)
     # PEX prices a contact by the implant under it (gf180mcu/pex/rules.py contacts)
     sd_landing, tap_landing = (
         ("Nplus", "Pplus")
         if name.startswith("n")
         else ("Pplus", "Nplus")  # nmos_*, pmos_*
     )
-    return tpl(
+    return mosfet(
         name,
-        [
-            pin("Drain/Source", on(metal1, sd), sd_landing),
-            # contacted metal1 gate pads only: metal1 merely crossing poly (rails, straps) must not join Gate.
-            # TODO(gflvs): a gate contacted only on poly2 gets no Gate (poly2 isn't traced; verify R2).
-            pin("Gate", ((metal1 & contact) & poly2) & grow(gate, GATE_REACH), "Poly2"),
-            # TODO(gflvs): Bulk is a tap within TAP_REACH only; substrate/well bulk isn't modelled (verify R3).
-            pin("Bulk", on(metal1, tap), tap_landing),
-        ],
-        [
-            par("l", poly2 & grow(gate, GATE_REACH), "length"),
-            par(
-                "w", gate, "sum_bbox_y"
-            ),  # schematic w = w_gate*nf (report used the per-finger mean)
-            par("nf", gate, "count"),
-        ],
+        gate,
+        electrical_pin("Drain/Source", on_routing_layer(metal1, sd), sd_landing),
+        # contacted metal1 gate pads only: metal1 merely crossing poly (rails, straps) must not join Gate.
+        # TODO(gflvs): a gate contacted only on poly2 gets no Gate (poly2 isn't traced; verify R2).
+        electrical_pin(
+            "Gate", ((metal1 & contact) & poly2) & grow(gate, GATE_REACH), "Poly2"
+        ),
+        # TODO(gflvs): Bulk is a tap within TAP_REACH only; substrate/well bulk isn't modelled (verify R3).
+        electrical_pin("Bulk", on_routing_layer(metal1, tap), tap_landing),
+        reach_um=MOS_REACH,
     )
 
 
@@ -340,18 +217,22 @@ MOSFET_TEMPLATES = [
 ]
 
 
-def moscap(name: str, body: Op, imp: Op) -> DeviceTemplate:
+def moscap(name: str, body: Region, imp: Region) -> DeviceTemplate:
     """MOS capacitor (SPICE gate source_drain); S/D (or tap) comp carries the gate implant in every deck variant."""
     sd = ((comp & imp) & grow(body, MOSCAP_REACH)) - poly2
-    return tpl(
+    return device_template(
         name,
         [
-            pin("gate", ((metal1 & contact) & poly2) & grow(body, MOSCAP_REACH)),
-            pin("source_drain", on(metal1, sd)),
+            electrical_pin(
+                "gate", ((metal1 & contact) & poly2) & grow(body, MOSCAP_REACH)
+            ),
+            electrical_pin("source_drain", on_routing_layer(metal1, sd)),
         ],
         [
-            par("c_length", poly2 & grow(body, MOSCAP_REACH), "bbox_x"),
-            par("c_width", body, "bbox_y"),
+            parameter(
+                "c_length", poly2 & grow(body, MOSCAP_REACH), "bounding_box_width"
+            ),
+            parameter("c_width", body, "bounding_box_length"),
         ],
     )
 
@@ -386,40 +267,39 @@ MOSCAP_TEMPLATES = [
 # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): cap_mim has no metal2 bottom plate under fusetop, the bottom port sits in that hole,
 # and MIM-B is not implemented.
 MIM_TEMPLATES = [
-    tpl(
+    capacitor(
         "mim_single_2p0fF",  # deck name (mim_option A, mim_cap 2); PCell model is mim_2p0fF
-        [
-            pin("top", (metal3 & fusetop) & cap_mk),
-            pin("bottom", metal2 & grow(cap_mk, MIM_BOTTOM_REACH)),
-        ],
-        [
-            par("c_length", fusetop & cap_mk, "bbox_y"),
-            par("c_width", fusetop & cap_mk, "bbox_x"),
-        ],
+        fusetop & cap_mk,
+        electrical_pin("top", (metal3 & fusetop) & cap_mk),
+        electrical_pin("bottom", metal2 & grow(cap_mk, MIM_BOTTOM_REACH)),
+        sizes=(("c_length", "bounding_box_length"), ("c_width", "bounding_box_width")),
     )
 ]
 
 
-def diode(name: str, anode: Op, cathode: Op, body: Op) -> DeviceTemplate:
-    """Diode (SPICE anode cathode); area in µm², pj in µm."""
-    return tpl(
+def metal1_diode(
+    name: str, anode: Region, cathode: Region, body: Region
+) -> DeviceTemplate:
+    """Diode (SPICE anode cathode) with both pins keyed on metal1; area in µm², pj in µm on *body*."""
+    return diode(
         name,
-        [pin("anode", on(metal1, anode)), pin("cathode", on(metal1, cathode))],
-        [par("area", body, "area"), par("pj", body, "perimeter")],
+        body,
+        electrical_pin("anode", on_routing_layer(metal1, anode)),
+        electrical_pin("cathode", on_routing_layer(metal1, cathode)),
     )
 
 
-def tap_to(tap: Op, well: Op) -> LayerOperation:
+def tap_to(tap: Region, well: Region) -> LayerOperation:
     """Tap grown to the well edge, so the tap and body bboxes touch."""
     return grow(tap, TAP_TO_WELL) - well
 
 
-def lv(x: Op) -> LayerOperation:
+def lv(x: Region) -> LayerOperation:
     """3.3 V variant: outside dualgate."""
     return x - dualgate
 
 
-def hv(x: Op) -> LayerOperation:
+def hv(x: Region) -> LayerOperation:
     """6 V variant: under dualgate."""
     return x & dualgate
 
@@ -433,28 +313,28 @@ sc_key = schottky & dnwell
 sc_a = (comp & sc_key) - nplus
 DIODE_TEMPLATES = [
     # CONFIDENCE: HIGH (flattened PCell)
-    diode(
+    metal1_diode(
         "np_3p3",
         ((comp & pplus) & grow(np_k - dualgate, DIODE_TAP_REACH)) - nwell,
         np_k - dualgate,
         np_k - dualgate,
     ),
     # CONFIDENCE: HIGH (flattened PCell)
-    diode(
+    metal1_diode(
         "np_6p0",
         ((comp & pplus) & grow(np_k & dualgate, DIODE_TAP_REACH)) - nwell,
         np_k & dualgate,
         np_k & dualgate,
     ),
     # CONFIDENCE: HIGH (flattened PCell)
-    diode(
+    metal1_diode(
         "pn_3p3",
         pn_a - dualgate,
         ((comp & nplus) & nwell) & grow(pn_a - dualgate, DIODE_TAP_REACH),
         pn_a - dualgate,
     ),
     # CONFIDENCE: HIGH (flattened PCell)
-    diode(
+    metal1_diode(
         "pn_6p0",
         pn_a & dualgate,
         ((comp & nplus) & nwell) & grow(pn_a & dualgate, DIODE_TAP_REACH),
@@ -473,7 +353,7 @@ DIODE_TEMPLATES = [
             # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): area semantics differ. The deck measures nwp area on the p+ tap inside
             # well_diode_mk; diode_schematic uses the nwell, (wa+0.32)*(la+0.32). PCell semantics kept here,
             # so foundry nwp area/pj don't match the deck.
-            diode(
+            metal1_diode(
                 f"nwp_{volt}",
                 tap_to(
                     ((comp & pplus) & grow(v(nwp_key), WELL_DIODE_REACH)) - nwell, nwell
@@ -482,7 +362,7 @@ DIODE_TEMPLATES = [
                 nwell & grow(v(nwp_key), WELL_DIODE_REACH),
             ),
             # CONFIDENCE: MEDIUM (no metal1 at the ports: comp+implant+well only)
-            diode(
+            metal1_diode(
                 f"dnwpw_{volt}",
                 ((comp & pplus) & lvpwell) & grow(v(dnwpw_key), WELL_DIODE_REACH),
                 tap_to(
@@ -496,7 +376,7 @@ DIODE_TEMPLATES = [
             ),
             # CONFIDENCE: LOW (anode only when pcmpgr=True)
             # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): diode_dw2ps guard-ring comp is 0.1 wide with contacts outside it.
-            diode(
+            metal1_diode(
                 f"dnwps_{volt}",
                 ((comp & pplus) & grow(v(dnwps_key), DW_GUARD_REACH)) - dnwell,
                 (comp & nplus) & v(dnwps_key),
@@ -512,7 +392,7 @@ DIODE_TEMPLATES = [
     # area/pj: the deck's diode is schottky_diode (P) over the cathode n+ comp (N), so area = that n+ comp
     # (matches all 10 foundry sc_diode testcases).
     # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): diode_schematic gives sc_diode area = m*wa*la (anode), the deck the cathode n+ comp.
-    diode(
+    metal1_diode(
         "sc_diode",
         sc_a,
         sc_key - grow(sc_a, SC_ANODE_GAP),
@@ -521,35 +401,34 @@ DIODE_TEMPLATES = [
 ]
 
 
-def res(name: str, body: Op, head: Op, ring_imp: Op) -> DeviceTemplate:
+def res(name: str, body: Region, head: Region, ring_imp: Region) -> DeviceTemplate:
     """Poly/diffusion/well resistor (SPICE r0 r1 bulk); any orientation."""
     heads = (head & grow(body, RES_HEAD_REACH)) - res_mk
-    return tpl(
+    return resistor(
         name,
-        [
-            pin("r1/r0", on(metal1, heads)),
-            # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): terminal ↔ pin name mismatch: the res PCells draw the bulk ring but
-            # register no bulk port or pin, so this terminal has no pin name to follow
-            pin("bulk", on(metal1, (comp & ring_imp) & grow(body, RES_RING_REACH))),
-        ],
-        [
-            par("r_length", body, "length"),
-            par("r_width", grow(heads, RES_EDGE) & body, "edge_width"),
-        ],
+        body,
+        electrical_pin("r1/r0", on_routing_layer(metal1, heads)),
+        # TODO(https://github.com/gdsfactory/gf180mcu/issues/204): terminal ↔ pin name mismatch: the res PCells draw the bulk ring but
+        # register no bulk port or pin, so this terminal has no pin name to follow
+        electrical_pin(
+            "bulk",
+            on_routing_layer(metal1, (comp & ring_imp) & grow(body, RES_RING_REACH)),
+        ),
+        width="r_width",
+        length="r_length",
     )
 
 
-def metal_res(name: str, metal: Any, marker: Any) -> DeviceTemplate:
+def metal_res(name: str, metal: object, marker: object) -> DeviceTemplate:
     """Metal resistor (SPICE r0 r1) under a metal*_res marker."""
-    m, mk = L(metal), L(marker)
-    heads = (m & grow(mk, METAL_RES_HEAD)) - mk
-    return tpl(
+    metal_layer, marker_layer = layer(metal), layer(marker)
+    heads = (metal_layer & grow(marker_layer, METAL_RES_HEAD)) - marker_layer
+    return resistor(
         name,
-        [pin("r1/r0", heads)],
-        [
-            par("r_length", m & mk, "length"),
-            par("r_width", grow(heads, RES_EDGE) & (m & mk), "edge_width"),
-        ],
+        metal_layer & marker_layer,
+        electrical_pin("r1/r0", heads),
+        width="r_width",
+        length="r_length",
     )
 
 
@@ -562,17 +441,32 @@ RESISTOR_TEMPLATES = [
     # CONFIDENCE: HIGH
     metal_res("rm3", LAYER.metal3, LAYER.metal3_res),
     # CONFIDENCE: HIGH
-    res("ppolyf_u", (((poly_body & pplus) & sab) - resistor) - dualgate, poly2, nplus),
+    res(
+        "ppolyf_u",
+        (((poly_body & pplus) & sab) - resistor_marker) - dualgate,
+        poly2,
+        nplus,
+    ),
     # CONFIDENCE: HIGH
-    res("ppolyf_s", ((poly_body & pplus) - sab) - resistor, poly2, nplus),
+    res("ppolyf_s", ((poly_body & pplus) - sab) - resistor_marker, poly2, nplus),
     # CONFIDENCE: HIGH
-    res("npolyf_u", (((poly_body & nplus) & sab) - resistor) - dualgate, poly2, pplus),
+    res(
+        "npolyf_u",
+        (((poly_body & nplus) & sab) - resistor_marker) - dualgate,
+        poly2,
+        pplus,
+    ),
     # CONFIDENCE: HIGH
-    res("npolyf_s", ((poly_body & nplus) - sab) - resistor, poly2, nplus),
+    res("npolyf_s", ((poly_body & nplus) - sab) - resistor_marker, poly2, nplus),
     # CONFIDENCE: HIGH
-    res("ppolyf_u_1k", ((poly_body & sab) & resistor) - dualgate, poly2, pplus),
+    res("ppolyf_u_1k", ((poly_body & sab) & resistor_marker) - dualgate, poly2, pplus),
     # CONFIDENCE: HIGH
-    res("ppolyf_u_1k_6p0", ((poly_body & sab) & resistor) & dualgate, poly2, pplus),
+    res(
+        "ppolyf_u_1k_6p0",
+        ((poly_body & sab) & resistor_marker) & dualgate,
+        poly2,
+        pplus,
+    ),
     # CONFIDENCE: HIGH
     res("nplus_u", (((comp & res_mk) & nplus) & sab) & lvpwell, comp & nplus, pplus),
     # CONFIDENCE: HIGH
@@ -589,22 +483,6 @@ DEVICE_TEMPLATES: list[DeviceTemplate] = [
     *DIODE_TEMPLATES,
     *RESISTOR_TEMPLATES,
 ]
-
-_EXTRACTORS: dict[str, Callable[[Polygons], float]] = {
-    "bbox_x": bbox_x,
-    "bbox_y": bbox_y,
-    "sum_bbox_y": sum_bbox_y,
-    "area": area,
-    "perimeter": perimeter,
-    "edge_width": edge_width,
-}
-# the built-in "width" picks the long side edges of long terminals, so widths use bbox extractors instead
-PARAMETER_EXTRACTORS: dict[tuple[str, str], Callable[[Polygons], float]] = {
-    (t.device_name, p.name): _EXTRACTORS[p.properties["extractor"]]
-    for t in DEVICE_TEMPLATES
-    for p in t.device_parameter_template
-    if p.properties["extractor"] in _EXTRACTORS
-}
 
 # lowercase cell-name prefixes traced through, never device-extracted (gflvs default; no straight_heater here)
 PASSTHROUGH_DEVICE_CLASS_NAMES: tuple[str, ...] = ("via", "straight", "bend")
@@ -634,12 +512,6 @@ def build_lvs_config() -> LvsConfig:
     )
     if not ENABLE_PARAMETER_CHECK:
         templates = [_blackbox(t) for t in templates]
-    extraction_layers = frozenset(
-        layer
-        for t in templates
-        for x in (*t.device_terminal_template, *t.device_parameter_template)
-        for layer in _leaf_layers(x.layer_composed_op)
-    )
     return LvsConfig(
         device_templates=templates,
         netlist_tracer_config=NetlistTracerConfig(
@@ -651,8 +523,7 @@ def build_lvs_config() -> LvsConfig:
             passthrough_device_class_names=PASSTHROUGH_DEVICE_CLASS_NAMES,
         ),
         electrical_device_extraction_config=ElectricalDeviceExtractionConfig(
-            galvanic_drawing_layers=extraction_layers,
-            parameter_extractors=PARAMETER_EXTRACTORS,
+            galvanic_drawing_layers=template_layers(templates),
         ),
         parameter_relative_tolerance=PARAMETER_RELATIVE_TOLERANCE,
         run_mode=LvsRunMode.LVS_RUN_MODE_HIERARCHICAL
