@@ -46,7 +46,7 @@ def test_names_resolve() -> None:
     for c in contacts:
         assert {c.layer_below, c.metal_above} <= layers, c.name
 
-    # Contacts keep their KPEX names (M1-Nplus, Via1_con, ...), so contact and via
+    # Contacts are named after their computed layers (m1_nsd_con, ...) and vias keep their KPEX names (Via1_con, ...), so contact and via
     # resistances may refer to a stack contact instead of a LayerInfo.
     known = layers | {c.name for c in contacts}
     r = CFG.process_parasitics.resistance
