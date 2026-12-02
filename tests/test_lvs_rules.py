@@ -13,8 +13,8 @@ gflvs = pytest.importorskip("gflvs")
 import gdstk  # noqa: E402  (gdstk comes with gflvs)
 from gflvs.gflvs_refactor import ElectricalDeviceExtractionPolicy  # noqa: E402
 from gflvs.gflvs_schema import (  # noqa: E402
+    ComputedLayer,
     LayerBooleanOperation,
-    LayerOperation,
     LvsRunMode,
 )
 from result import Ok  # noqa: E402
@@ -26,7 +26,7 @@ from gf180mcu.lvs import rules  # noqa: E402
 GROUPS = ("MOSFET", "MOSCAP", "MIM", "DIODE", "RESISTOR")
 
 
-def _positive_leaf_layers(operation: LayerOperation) -> Iterator[tuple[int, int]]:
+def _positive_leaf_layers(operation: ComputedLayer) -> Iterator[tuple[int, int]]:
     """Yield the leaf layers of *operation* that are ANDed/ORed in, skipping NOT right operands."""
     for side in ("left", "right"):
         if (
@@ -71,7 +71,7 @@ def test_terminals_use_markers() -> None:
         for t in rules.DEVICE_TEMPLATES
         if t.device_name not in rules.NO_MARKER_TEMPLATES
         for term in t.device_terminal_template
-        if not set(_positive_leaf_layers(term.layer_composed_op)) & rules.MARKER_LAYERS
+        if not set(_positive_leaf_layers(term.computed_layer)) & rules.MARKER_LAYERS
     ]
     assert not missing
 

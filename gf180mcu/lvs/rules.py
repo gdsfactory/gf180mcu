@@ -38,7 +38,7 @@ from gflvs import (
     resistor,
     template_layers,
 )
-from gflvs.gflvs_schema import DeviceTemplate, LayerOperation, LayerRef, LvsRunMode
+from gflvs.gflvs_schema import ComputedLayer, DeviceTemplate, LayerRef, LvsRunMode
 
 from gf180mcu.layers import LAYER
 
@@ -60,7 +60,7 @@ VERBOSE = False  # True → LvsConfig.verbose=1
 PARAMETER_RELATIVE_TOLERANCE = 1e-3  # relative tolerance for parameter comparison
 
 LayerKey = tuple[int, int]
-Region = LayerRef | LayerOperation
+Region = LayerRef | ComputedLayer
 
 # ── Layers ──────────────────────────────────────────────────────────
 comp, poly2, metal1, metal2, metal3 = (
@@ -289,17 +289,17 @@ def metal1_diode(
     )
 
 
-def tap_to(tap: Region, well: Region) -> LayerOperation:
+def tap_to(tap: Region, well: Region) -> ComputedLayer:
     """Tap grown to the well edge, so the tap and body bboxes touch."""
     return grow(tap, TAP_TO_WELL) - well
 
 
-def lv(x: Region) -> LayerOperation:
+def lv(x: Region) -> ComputedLayer:
     """3.3 V variant: outside dualgate."""
     return x - dualgate
 
 
-def hv(x: Region) -> LayerOperation:
+def hv(x: Region) -> ComputedLayer:
     """6 V variant: under dualgate."""
     return x & dualgate
 
