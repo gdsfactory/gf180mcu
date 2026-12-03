@@ -10,7 +10,7 @@ nav = [
   ] },
   { "Tutorial" = [
     { "Intro" = "intro.md" },
-    { "Inverter design" = "inverter_design_tutorial.md" },
+    { "Inverter design flow" = "inverter_design_flow.md" },
     { "Migration" = "migration.md" }
   ] }
 ]
