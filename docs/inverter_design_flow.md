@@ -7,7 +7,7 @@ parasitic extraction and post-layout simulation.
 | Step | Tool |
 |---|---|
 | Schematic and testbench | [oxymorph](https://github.com/gdsfactory/oxymorph) |
-| Circuit simulation | ngspice and [circulax](https://github.com/gdsfactory/circulax) |
+| Circuit simulation | ngspice, with the foundry BSIM4 models |
 | Layout | gdsfactory, viewed with [kweb](https://github.com/gdsfactory/kweb) |
 | Design rule check (DRC) | drcgen, run locally |
 | Layout versus schematic (LVS) | gflvs |
@@ -48,8 +48,24 @@ GATE_LENGTH = 0.28  # um, minimum for 3.3 V devices
 NMOS_WIDTH = 0.56  # um
 PMOS_WIDTH = 1.12  # um
 LOAD_CAPACITANCE = 10e-15  # F, the tutorial's 0.01 pF output load
-NMOS_MODEL, PMOS_MODEL = "nmos_3p3", "pmos_3p3"
-SPICE_LIBRARY = f".lib '{MODEL_DIR / 'fets.lib'}' typical"
+NMOS_DEVICE, PMOS_DEVICE = (
+    "nfet",
+    "pfet",
+)  # pcell names, also the schematic device names
+FOUNDRY_MODELS = {
+    NMOS_DEVICE: "nmos_3p3",
+    PMOS_DEVICE: "pmos_3p3",
+}  # BSIM4 cards in fets.lib
+# each pcell becomes a subcircuit around its foundry card; w and l are in um, the layout's unit
+SPICE_MODELS_AND_WRAPPERS = (
+    f".lib '{MODEL_DIR / 'fets.lib'}' typical\n"
+    + "".join(
+        f".subckt {device} d g s b w=1 l=1\n"
+        f"M0 d g s b {model} w={{w*1e-6}} l={{l*1e-6}}\n"
+        f".ends {device}\n"
+        for device, model in FOUNDRY_MODELS.items()
+    )
+)
 DRC_RULE_SET = "gf180"
 DRCTESTING_PROJECT = Path(
     os.environ.get(
@@ -66,8 +82,9 @@ signoff = {}
 
 The inverter is one NMOS pull-down and one PMOS pull-up with shared gates and drains.
 We describe it with oxymorph and wrap it as a subcircuit, the *device under test* (DUT).
-oxymorph writes it out as a SPICE netlist. Sizes are in micrometres, as in the layout,
-written with the SPICE `u` prefix.
+oxymorph writes it out as a SPICE netlist. Each transistor is the PDK pcell it will be drawn with (`nfet`, `pfet`),
+sized in micrometres, the layout's unit, so LVS compares the schematic with the layout as is.
+The simulation deck maps each pcell onto its foundry BSIM4 card.
 
 
 ```python
@@ -81,10 +98,10 @@ def inverter_schematic(nmos_width: float = NMOS_WIDTH) -> oxymorph.Circuit:
     )
     inverter.add(
         oxymorph.module_reference(
-            "N1", NMOS_MODEL, w=f"{nmos_width}u", l=f"GATE_LENGTHu"
+            "N1", NMOS_DEVICE, w=nmos_width, l=GATE_LENGTH
         ),
         oxymorph.module_reference(
-            "P1", PMOS_MODEL, w=f"PMOS_WIDTHu", l=f"GATE_LENGTHu"
+            "P1", PMOS_DEVICE, w=PMOS_WIDTH, l=GATE_LENGTH
         ),
     )
     inverter.connect("in", ("", "in"), ("N1", "gate"), ("P1", "gate"))
@@ -94,11 +111,11 @@ def inverter_schematic(nmos_width: float = NMOS_WIDTH) -> oxymorph.Circuit:
     circuit = oxymorph.Circuit(name="inverter", top_module="inverter").add(
         inverter
     )
-    for model in (NMOS_MODEL, PMOS_MODEL):
+    for device in (NMOS_DEVICE, PMOS_DEVICE):
         terminals = [oxymorph.port(name) for name in MOS_TERMINALS]
         circuit.add_ext(
             oxymorph.ext_module(
-                model, ports=terminals, properties={"spice_prefix": "M"}
+                device, ports=terminals, properties={"spice_prefix": "X"}
             )
         )
     return circuit
@@ -110,8 +127,8 @@ print(oxymorph.write_spice(schematic))
 
     * inverter
     .subckt inverter in out vdd gnd
-    MN1 out in gnd gnd nmos_3p3 w=0.56u l=0.28u
-    MP1 out in vdd vdd pmos_3p3 w=1.12u l=0.28u
+    XN1 out in gnd gnd nfet w=0.56 l=0.28
+    XP1 out in vdd vdd pfet w=1.12 l=0.28
     .ends inverter
     .end
     
@@ -165,11 +182,11 @@ def inverter_testbench(dut: oxymorph.Circuit) -> oxymorph.Circuit:
 
 
 # square wave: v1 v2 delay rise fall width period
-SQUARE_WAVE = f"0 SUPPLY_VOLTAGE 0 100p 100p 900p 2n"
+SQUARE_WAVE = f"0 {SUPPLY_VOLTAGE} 0 100p 100p 900p 2n"
 ANALYSES = {
-    "dc": [f"dc VIN 0 SUPPLY_VOLTAGE 0.005", "wrdata dc.txt v(out)"],
+    "dc": [f"dc VIN 0 {SUPPLY_VOLTAGE} 0.005", "wrdata dc.txt v(out)"],
     "tran": [
-        f"alter @VIN[pulse] = [ SQUARE_WAVE ]",
+        f"alter @VIN[pulse] = [ {SQUARE_WAVE} ]",
         "tran 10p 15n",
         "wrdata tran.txt v(in) v(out)",
     ],
@@ -189,7 +206,7 @@ def spice_deck(
         ".end\n", ""
     )
     commands = "\n".join(ANALYSES[analysis]).format(trip_point_v=trip_point_v)
-    return f"{netlist}SPICE_LIBRARY\n.control\n{commands}\n.endc\n.end\n"
+    return f"{netlist}{SPICE_MODELS_AND_WRAPPERS}\n.control\n{commands}\n.endc\n.end\n"
 
 
 print(spice_deck(schematic, "ac", trip_point_v=1.5))
@@ -201,10 +218,17 @@ print(spice_deck(schematic, "ac", trip_point_v=1.5))
     VIN in 0 0
     CLOAD out 0 1e-14
     .subckt inverter in out vdd gnd
-    MN1 out in gnd gnd nmos_3p3 w=0.56u l=0.28u
-    MP1 out in vdd vdd pmos_3p3 w=1.12u l=0.28u
+    XN1 out in gnd gnd nfet w=0.56 l=0.28
+    XP1 out in vdd vdd pfet w=1.12 l=0.28
     .ends inverter
     .lib 'gf180mcu/models/ngspice/fets.lib' typical
+    .subckt nfet d g s b w=1 l=1
+    M0 d g s b nmos_3p3 w={w*1e-6} l={l*1e-6}
+    .ends nfet
+    .subckt pfet d g s b w=1 l=1
+    M0 d g s b pmos_3p3 w={w*1e-6} l={l*1e-6}
+    .ends pfet
+    
     .control
     alter @VIN[dc] = 1.5
     alter @VIN[acmag] = 1
@@ -334,7 +358,7 @@ def plot_waveforms(waveforms: dict[str, dict[str, np.ndarray]]) -> None:
     figure.tight_layout()
 
 
-plot_waveforms({"ngspice": pre_layout_waveforms})
+plot_waveforms({"ngspice (BSIM4)": pre_layout_waveforms})
 assert 0.3 * SUPPLY_VOLTAGE < pre_layout["trip_point_v"] < 0.7 * SUPPLY_VOLTAGE
 assert pre_layout["swing_v"] > 0.9 * SUPPLY_VOLTAGE
 ```
@@ -342,215 +366,6 @@ assert pre_layout["swing_v"] > 0.9 * SUPPLY_VOLTAGE
 
     
 ![png](inverter_design_flow_files/inverter_design_flow_9_0.png)
-    
-
-
-### The same testbench in circulax
-
-circulax is a differentiable circuit simulator written in JAX.
-It cannot read the foundry BSIM4 cards, so we fit its square-law MOSFET to them:
-the threshold voltage at 100 nA·W/L and the on-current at `Vgs = Vds = VDD`.
-The fit captures the DC behaviour; it has no gate capacitance, so its transient is only a rough guide.
-
-
-```python
-import jax
-import jax.numpy as jnp
-from circulax import compile_circuit
-from circulax.components.electronic import (
-    NMOS,
-    PMOS,
-    Capacitor,
-    PulseVoltageSource,
-    VoltageSource,
-)
-
-jax.config.update("jax_enable_x64", True)
-
-
-def fit_square_law(
-    model: str, width_um: float, polarity: int
-) -> dict[str, float]:
-    supply = polarity * SUPPLY_VOLTAGE
-    deck = "\n".join(
-        [
-            f"* {model} drain current",
-            f"M1 d g 0 0 {model} w={width_um}u l=GATE_LENGTHu",
-            f"VD d 0 {supply}",
-            "VG g 0 0",
-            SPICE_LIBRARY,
-            ".control",
-            f"dc VG 0 {supply} {polarity * 0.01}",
-            "wrdata idvg.txt i(VD)",
-            ".endc",
-            ".end",
-        ]
-    )
-    data = run_ngspice(deck, "idvg", model)
-    gate_v, drain_a = np.abs(data[:, 0]), np.abs(data[:, 1])
-    threshold_v = float(
-        np.interp(1e-7 * width_um / GATE_LENGTH, drain_a, gate_v)
-    )
-    kp = (
-        2
-        * drain_a[-1]
-        / ((width_um / GATE_LENGTH) * (SUPPLY_VOLTAGE - threshold_v) ** 2)
-    )
-    return {
-        "Kp": kp,
-        "W": width_um * 1e-6,
-        "L": GATE_LENGTH * 1e-6,
-        "Vth": polarity * threshold_v,
-    }
-
-
-nmos_fit = fit_square_law(NMOS_MODEL, NMOS_WIDTH, +1)
-pmos_fit = fit_square_law(PMOS_MODEL, PMOS_WIDTH, -1)
-pd.DataFrame({"NMOS": nmos_fit, "PMOS": pmos_fit})
-```
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>NMOS</th>
-      <th>PMOS</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>Kp</th>
-      <td>3.796920e-05</td>
-      <td>2.026842e-05</td>
-    </tr>
-    <tr>
-      <th>W</th>
-      <td>5.600000e-07</td>
-      <td>1.120000e-06</td>
-    </tr>
-    <tr>
-      <th>L</th>
-      <td>2.800000e-07</td>
-      <td>2.800000e-07</td>
-    </tr>
-    <tr>
-      <th>Vth</th>
-      <td>4.833463e-01</td>
-      <td>-6.855859e-01</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-
-
-circulax reads a netlist as a dictionary of instances and connections.
-`circulax_netlist` (in `tool_bridges.py`, in `notebooks/`) builds it from the same oxymorph testbench,
-so both simulators see the same circuit.
-
-
-```python
-from tool_bridges import circulax_netlist
-
-CIRCULAX_MODELS = {
-    "ground": lambda: 0,
-    "vsource": VoltageSource,
-    "vpulse": PulseVoltageSource,
-    "capacitor": Capacitor,
-    NMOS_MODEL: NMOS,
-    PMOS_MODEL: PMOS,
-}
-
-
-def simulate_with_circulax(dut: oxymorph.Circuit) -> dict[str, np.ndarray]:
-    netlist = circulax_netlist(
-        inverter_testbench(dut), {NMOS_MODEL: nmos_fit, PMOS_MODEL: pmos_fit}
-    )
-    sweep_v = jnp.linspace(0.0, SUPPLY_VOLTAGE, 331)
-    dc_circuit = compile_circuit(netlist, CIRCULAX_MODELS)
-    dc_out = dc_circuit.port(dc_circuit.dc(params={"VIN.V": sweep_v}), "out")
-    netlist["instances"]["VIN"] = {
-        "component": "vpulse",
-        "settings": {
-            "v1": 0.0,
-            "v2": SUPPLY_VOLTAGE,
-            "td": 0.0,
-            "tr": 100e-12,
-            "tf": 100e-12,
-            "pw": 900e-12,
-            "per": 2e-9,
-        },
-    }
-    tran_circuit = compile_circuit(netlist, CIRCULAX_MODELS)
-    times = jnp.linspace(0.0, 15e-9, 1501)
-    solution = tran_circuit.transient(
-        t0=0.0, t1=15e-9, dt0=10e-12, saveat=times, max_steps=100_000
-    )
-    tran_in, tran_out = (
-        tran_circuit.port(solution.ys, "in"),
-        tran_circuit.port(solution.ys, "out"),
-    )
-    return {
-        "dc": np.column_stack([sweep_v, dc_out]),
-        "tran": np.column_stack([times, tran_in, times, tran_out]),
-    }
-
-
-circulax_waveforms = simulate_with_circulax(schematic)
-circulax_dc = circulax_waveforms["dc"]
-circulax_trip_point_v = float(
-    np.interp(
-        0.0,
-        (circulax_dc[:, 1] - circulax_dc[:, 0])[::-1],
-        circulax_dc[::-1, 0],
-    )
-)
-print(f"trip point, ngspice:  {pre_layout['trip_point_v']:.3f} V")
-print(f"trip point, circulax: {circulax_trip_point_v:.3f} V")
-```
-
-    trip point, ngspice:  1.519 V
-    trip point, circulax: 1.566 V
-
-
-```python
-figure, (dc_axis, tran_axis) = plt.subplots(1, 2, figsize=(10, 3.6))
-for label, data in {
-    "ngspice (BSIM4)": pre_layout_waveforms,
-    "circulax (square law)": circulax_waveforms,
-}.items():
-    dc_axis.plot(data["dc"][:, 0], data["dc"][:, 1], label=label)
-    tran_axis.plot(data["tran"][:, 0] * 1e9, data["tran"][:, 3], label=label)
-dc_axis.set(title="DC transfer", xlabel="in (V)", ylabel="out (V)")
-tran_axis.set(
-    title="Square-wave response",
-    xlabel="time (ns)",
-    ylabel="out (V)",
-    xlim=(0, 6),
-)
-for axis in (dc_axis, tran_axis):
-    axis.grid(alpha=0.3)
-    axis.legend()
-figure.tight_layout()
-```
-
-
-    
-![png](inverter_design_flow_files/inverter_design_flow_14_0.png)
     
 
 
@@ -599,12 +414,12 @@ def rectangle(
 
 @gf.cell
 def inverter_layout() -> gf.Component:
-    c = gf.Component()
+    component = gf.Component()
     # transistors, mirrored so their drains face right as in the tutorial
-    nmos = c.add_ref(
+    nmos = component.add_ref(
         nfet(l_gate=GATE_LENGTH, w_gate=NMOS_WIDTH, grw=0, gate_con_pos="none")
     ).dmirror_x()
-    pmos = c.add_ref(
+    pmos = component.add_ref(
         pfet(l_gate=GATE_LENGTH, w_gate=PMOS_WIDTH, grw=0, gate_con_pos="none")
     ).dmirror_x()
     pmos_bottom = NMOS_WIDTH / 2 + COMP_GAP_BETWEEN_TRANSISTORS
@@ -614,15 +429,15 @@ def inverter_layout() -> gf.Component:
     # taps under the rails, implants butting the transistors' implants
     vdd_y = pmos_top + IMPLANT_BEYOND_COMP + TAP_IMPLANT_HALF_HEIGHT
     gnd_y = -NMOS_WIDTH / 2 - IMPLANT_BEYOND_COMP - TAP_IMPLANT_HALF_HEIGHT
-    c.add_ref(bulk_tap(doping="n", width=2 * CELL_HALF_WIDTH - 0.4)).dmovey(
-        vdd_y
-    )
-    c.add_ref(bulk_tap(doping="p", width=2 * CELL_HALF_WIDTH - 0.4)).dmovey(
-        gnd_y
-    )
+    component.add_ref(
+        bulk_tap(doping="n", width=2 * CELL_HALF_WIDTH - 0.4)
+    ).dmovey(vdd_y)
+    component.add_ref(
+        bulk_tap(doping="p", width=2 * CELL_HALF_WIDTH - 0.4)
+    ).dmovey(gnd_y)
     for y in (vdd_y, gnd_y):
         rectangle(
-            c,
+            component,
             -CELL_HALF_WIDTH,
             y - RAIL_HEIGHT / 2,
             CELL_HALF_WIDTH,
@@ -631,7 +446,7 @@ def inverter_layout() -> gf.Component:
         )
     nwell_top = vdd_y + 0.43
     rectangle(
-        c,
+        component,
         -CELL_HALF_WIDTH,
         pmos_bottom - NWELL_ENCLOSURE_OF_PCOMP,
         CELL_HALF_WIDTH,
@@ -645,19 +460,31 @@ def inverter_layout() -> gf.Component:
         nmos.ports["Drain_0"].dcenter[0],
     )
     strap = nmos.ports["Source_0"].dwidth / 2
-    rectangle(c, source_x - strap, gnd_y, source_x + strap, 0, "metal1")
     rectangle(
-        c, source_x - strap, pmos.dcenter[1], source_x + strap, vdd_y, "metal1"
+        component, source_x - strap, gnd_y, source_x + strap, 0, "metal1"
     )
     rectangle(
-        c, drain_x - strap, 0, drain_x + strap, pmos.dcenter[1], "metal1"
+        component,
+        source_x - strap,
+        pmos.dcenter[1],
+        source_x + strap,
+        vdd_y,
+        "metal1",
+    )
+    rectangle(
+        component,
+        drain_x - strap,
+        0,
+        drain_x + strap,
+        pmos.dcenter[1],
+        "metal1",
     )
 
     # shared poly gate and the input contact on its left
     gate_top_of_nmos = NMOS_WIDTH / 2 + 0.22
     gate_bottom_of_pmos = pmos_bottom - 0.22
     rectangle(
-        c,
+        component,
         -GATE_LENGTH / 2,
         gate_top_of_nmos,
         GATE_LENGTH / 2,
@@ -667,9 +494,11 @@ def inverter_layout() -> gf.Component:
     input_y = (NMOS_WIDTH / 2 + pmos_bottom) / 2
     pad = CONTACT_SIZE / 2 + POLY_ENCLOSURE_OF_CONTACT
     input_x = -GATE_LENGTH / 2 - pad
-    rectangle(c, input_x - pad, input_y - pad, 0, input_y + pad, "poly2")
     rectangle(
-        c,
+        component, input_x - pad, input_y - pad, 0, input_y + pad, "poly2"
+    )
+    rectangle(
+        component,
         input_x - CONTACT_SIZE / 2,
         input_y - CONTACT_SIZE / 2,
         input_x + CONTACT_SIZE / 2,
@@ -680,7 +509,7 @@ def inverter_layout() -> gf.Component:
         -CELL_HALF_WIDTH + METAL1_PAD / 2
     )  # the input pin sits on a metal-1 tab left of the contact
     rectangle(
-        c,
+        component,
         input_pin_x - METAL1_PAD / 2,
         input_y - METAL1_PAD / 2,
         input_x + METAL1_PAD / 2,
@@ -696,8 +525,8 @@ def inverter_layout() -> gf.Component:
         "out": (drain_x, pmos_bottom - 0.5),
     }
     for name, (x, y) in pins.items():
-        c.add_label(name, position=(x, y), layer=layer["metal1_label"])
-        c.add_port(
+        component.add_label(name, position=(x, y), layer=layer["metal1_label"])
+        component.add_port(
             name,
             center=(x, y),
             width=0.2,
@@ -705,8 +534,8 @@ def inverter_layout() -> gf.Component:
             layer=layer["metal1"],
             port_type="electrical",
         )
-    c.flatten()
-    return c
+    component.flatten()
+    return component
 
 
 layout = inverter_layout()
@@ -720,7 +549,7 @@ print(f"cell size: {layout.dxsize:.2f} um x {layout.dysize:.2f} um")
 
 
     
-![png](inverter_design_flow_files/inverter_design_flow_16_1.png)
+![png](inverter_design_flow_files/inverter_design_flow_11_1.png)
     
 
 
@@ -734,12 +563,12 @@ os.environ["KWEB_FILESLOCATION"] = str(
 )  # kweb reads this when it is imported
 from kweb.server_jupyter import start as start_kweb
 
-start_kweb()
-IFrame(
-    "http://localhost:8081/view?file=inverter.gds", width="100%", height=500
-)
-```
+# kweb serves on KWEB_PORT (default 8081); the frames below point there
+KWEB_VIEWER = f"http://localhost:{os.environ.get('KWEB_PORT', '8081')}/view"
 
+start_kweb()
+IFrame(f"{KWEB_VIEWER}?file=inverter.gds", width="100%", height=500)
+```
 
 ## 6. Design rule check (DRC)
 
@@ -773,14 +602,13 @@ drc_violations = run_drc(gds_path)
 signoff["DRC clean"] = not drc_violations
 print("DRC violations:", drc_violations or "none")
 IFrame(
-    "http://localhost:8081/view?file=inverter.gds&rdb=inverter.lyrdb",
+    f"{KWEB_VIEWER}?file=inverter.gds&rdb=inverter.lyrdb",
     width="100%",
     height=500,
 )
 ```
 
     DRC violations: none
-
 
 ### What a failing DRC run looks like
 
@@ -792,14 +620,14 @@ DRC names the broken rule for each, and kweb marks where it is; open the marker 
 ```python
 @gf.cell
 def inverter_with_drc_errors() -> gf.Component:
-    c = gf.Component()
-    c.add_ref(inverter_layout())
+    component = gf.Component()
+    component.add_ref(inverter_layout())
     drain_x = layout.ports["out"].dcenter[0]
     vdd_y = layout.ports["vdd"].dcenter[1]
     gnd_y = layout.ports["gnd"].dcenter[1]
     # metal-1 line 0.115 um wide, below the GND rail (rule M1.1)
     rectangle(
-        c,
+        component,
         -CELL_HALF_WIDTH,
         gnd_y - 1,
         CELL_HALF_WIDTH,
@@ -809,9 +637,14 @@ def inverter_with_drc_errors() -> gf.Component:
     # output strap ending 0.1 um below the VDD rail (rule M1.2a)
     vdd_rail_bottom = vdd_y - RAIL_HEIGHT / 2
     rectangle(
-        c, drain_x - 0.15, 1.0, drain_x + 0.15, vdd_rail_bottom - 0.1, "metal1"
+        component,
+        drain_x - 0.15,
+        1.0,
+        drain_x + 0.15,
+        vdd_rail_bottom - 0.1,
+        "metal1",
     )
-    return c
+    return component
 
 
 broken_drc_layout = inverter_with_drc_errors()
@@ -824,7 +657,7 @@ display(
     pd.Series(broken_drc_violations, name="violations").rename_axis("rule")
 )
 IFrame(
-    "http://localhost:8081/view?file=inverter_drc_errors.gds"
+    f"{KWEB_VIEWER}?file=inverter_drc_errors.gds"
     "&rdb=inverter_drc_errors.lyrdb",
     width="100%",
     height=500,
@@ -837,9 +670,7 @@ IFrame(
     M1.2a    1
     Name: violations, dtype: int64
 
-
 ![inverter_drc_errors: DRC markers in red](inverter_design_flow_files/inverter_drc_errors.png)
-
 
 ## 7. Layout versus schematic (LVS)
 
@@ -852,47 +683,119 @@ An NMOS sits outside the n-well (N+ drain and source, P+ bulk tap), a PMOS insid
 a "reach" region around the gate ties the tap, which sits under the rail, to its transistor.
 Drain and source are interchangeable, so the mirrored transistors still match.
 
+gflvs 0.3 builds the circuit's top-level pins from `NetlistTracerConfig.pin_layers`, not from the component's ports, so we declare them here: each metal-1 shape that holds a metal-1 label is a pin named by that label.
+
 
 ```python
-import gflvs
-from gf180mcu.lvs.rules import DEFAULT_LVS_CONFIG
+from dataclasses import replace
 
-lvs_clean, extracted_netlist, layout_to_netlist, lvs_report = gflvs.lvs(
-    schematic, layout, DEFAULT_LVS_CONFIG
+import gflvs
+import gfschema
+from gf180mcu.lvs.rules import DEFAULT_LVS_CONFIG
+from gflvs.gflvs_schema import LvsErrorSeverity, ReportDatabase
+
+# the pins are the metal-1 shapes named by a metal-1 label in the top cell
+PIN_LAYERS = (
+    gflvs.PinLayerDeclaration(
+        pin_layer=tuple(layer["metal1"]),
+        label_layer=tuple(layer["metal1_label"]),
+    ),
+)
+LVS_CONFIG = replace(
+    DEFAULT_LVS_CONFIG,
+    netlist_tracer_config=replace(
+        DEFAULT_LVS_CONFIG.netlist_tracer_config, pin_layers=PIN_LAYERS
+    ),
+)
+
+
+def lvs_errors(report: ReportDatabase) -> pd.DataFrame:
+    errors = [
+        item
+        for item in report.items
+        if item.severity == LvsErrorSeverity.LVS_ERROR_SEVERITY_ERROR
+    ]
+    return pd.DataFrame(
+        {
+            "category": [error.category for error in errors],
+            "message": [error.comment for error in errors],
+        }
+    )
+
+
+def run_inverter_lvs(
+    reference: oxymorph.Circuit, layout_component: gf.Component
+) -> tuple[bool, oxymorph.Circuit, gfschema.LayoutToNetlist, ReportDatabase]:
+    library = gflvs.layout_component_to_gdstk_library(layout_component, BUILD)
+    return gflvs.run_lvs(reference, library, LVS_CONFIG)
+
+
+lvs_clean, extracted_netlist, layout_to_netlist, lvs_report = run_inverter_lvs(
+    schematic, layout
 )
 signoff["LVS clean"] = lvs_clean
 print("LVS:", "the netlists match" if lvs_clean else "MISMATCH")
-print(
-    pd.Series([item.category for item in lvs_report.items], dtype=str)
-    .value_counts()
-    .to_string()
-)
+display(lvs_errors(lvs_report))
 ```
 
     LVS: the netlists match
-    ERC/open    5
+
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>category</th>
+      <th>message</th>
+    </tr>
+  </thead>
+  <tbody>
+  </tbody>
+</table>
+</div>
 
 
 ```python
-devices = [
-    reference
-    for device in layout_to_netlist.devices
-    for reference in device.device_references
+extracted_devices = [
+    reference.module_name
+    for module in extracted_netlist.modules
+    for reference in module.module_references
 ]
 lvs_summary = pd.DataFrame(
     {
         "layout": [
             len(layout_to_netlist.nets),
-            sum(d.class_name == PMOS_MODEL for d in devices),
-            sum(d.class_name == NMOS_MODEL for d in devices),
+            extracted_devices.count(PMOS_DEVICE),
+            extracted_devices.count(NMOS_DEVICE),
         ],
         "schematic": [4, 1, 1],
     },
-    index=["nets", "pmos", "nmos"],
+    index=["nets", "pfet", "nfet"],
 )  # the same summary as the tutorial's "Net-list summary"
-assert all(
-    any(t.name == "Bulk" for t in device.terminals) for device in devices
-), "a transistor has no bulk tap"
+device_terminals = {
+    device_reference.name: {
+        terminal.name for terminal in device_reference.terminals
+    }
+    for device in layout_to_netlist.devices
+    for device_reference in device.device_references
+}
+assert all("Bulk" in terminals for terminals in device_terminals.values()), (
+    f"a transistor has no bulk tap: {device_terminals}"
+)
 lvs_summary
 ```
 
@@ -926,12 +829,12 @@ lvs_summary
       <td>4</td>
     </tr>
     <tr>
-      <th>pmos</th>
+      <th>pfet</th>
       <td>1</td>
       <td>1</td>
     </tr>
     <tr>
-      <th>nmos</th>
+      <th>nfet</th>
       <td>1</td>
       <td>1</td>
     </tr>
@@ -944,49 +847,30 @@ lvs_summary
 
 Two classic mistakes: a metal-1 bridge that shorts the output to VDD,
 and a schematic whose NMOS is twice as wide as the one drawn.
-gflvs names each problem; the table lists only errors, because the `ERC/open` warnings also show up on the clean run above.
+gflvs names each problem.
 
 
 ```python
-from gflvs.gflvs_schema import LvsErrorSeverity
-
-
-def lvs_errors(report) -> pd.DataFrame:
-    errors = [
-        item
-        for item in report.items
-        if item.severity == LvsErrorSeverity.LVS_ERROR_SEVERITY_ERROR
-    ]
-    return pd.DataFrame(
-        {
-            "category": [error.category for error in errors],
-            "message": [error.comment for error in errors],
-        }
-    )
-
-
 @gf.cell
 def inverter_with_short() -> gf.Component:
-    c = gf.Component()
-    c.add_ref(inverter_layout())
+    component = gf.Component()
+    component.add_ref(inverter_layout())
     drain_x = layout.ports["out"].dcenter[0]
     vdd_y = layout.ports["vdd"].dcenter[1]
     # the output strap runs on into the VDD rail
-    rectangle(c, drain_x - 0.15, 1.0, drain_x + 0.15, vdd_y, "metal1")
-    c.add_ports(layout.ports)
-    c.flatten()
-    return c
+    rectangle(component, drain_x - 0.15, 1.0, drain_x + 0.15, vdd_y, "metal1")
+    component.add_ports(layout.ports)
+    component.flatten()
+    return component
 
 
 shorted_layout = inverter_with_short()
-shorted_clean, *_, shorted_report = gflvs.lvs(
-    schematic, shorted_layout, DEFAULT_LVS_CONFIG
-)
+shorted_clean, *_, shorted_report = run_inverter_lvs(schematic, shorted_layout)
 print("output shorted to VDD:")
 print(lvs_errors(shorted_report).to_string(index=False))
 
-wrong_size_clean, *_, wrong_size_report = gflvs.lvs(
-    inverter_schematic(nmos_width=2 * NMOS_WIDTH), layout, DEFAULT_LVS_CONFIG
+wrong_size_clean, *_, wrong_size_report = run_inverter_lvs(
+    inverter_schematic(nmos_width=2 * NMOS_WIDTH), layout
 )
 print("schematic NMOS twice as wide as the layout:")
 print(lvs_errors(wrong_size_report).to_string(index=False))
@@ -997,8 +881,8 @@ assert not shorted_clean and not wrong_size_clean
                   category                                         message
     LVS/net_count_mismatch net:electrical: 4 in the reference, 3 in layout
     schematic NMOS twice as wide as the layout:
-                  category                                                                                message
-    LVS/parameter_mismatch inverter_layout/inverter_layout/nmos_3p3_0: w is 1.12 in the reference, 0.56 in layout
+                  category                                                                  message
+    LVS/parameter_mismatch inverter_layout/nfet_0<nfet>: w is 1.12 in the reference, 0.56 in layout
 
 
 ## 8. Parasitic extraction (PEX)
@@ -1006,7 +890,7 @@ assert not shorted_clean and not wrong_size_clean
 gfpex computes the resistance of every wire and contact and the capacitance of every net, to the substrate and
 between nets, from the PDK's process stack (`DEFAULT_PEX_RULES_CONFIG`).
 It reads the record gflvs wrote as is: LVS's cross-reference names everything after the schematic,
-and the pins come from the layout's ports.
+and the pins are the ones LVS read from the layout's labels.
 
 
 ```python
@@ -1019,6 +903,7 @@ and the result is a SPICE subcircuit with the same pins as the schematic.
 
 
 ```python
+signoff["PEX done"] = False  # until the extraction below succeeds
 extracted_inverter, pex_report = gfpex.ParasiticExtractor().extract(
     schematic,
     layout_to_netlist,
@@ -1034,6 +919,7 @@ elements = {
 }
 signoff["PEX done"] = {"R", "C"} <= elements
 print("\n".join(post_layout_spice.splitlines()[:12]), "\n...")
+print("gfpex warnings:", *pex_report.warnings or ["none"], sep="\n  ")
 display(pex_report.resistance_table.round(2))
 display(
     pex_report.capacitance_table.groupby("net")["capacitance_ff"]
@@ -1045,17 +931,19 @@ display(
 
     * inverter
     .subckt inverter in out vdd gnd
-    MN1 N1/drain N1/gate N1/source N1/bulk nmos_3p3 w=0.56u l=0.28u
-    MP1 P1/drain N1/gate P1/source P1/bulk pmos_3p3 w=1.12u l=0.28u
-    Rgnd_0 gnd N1/bulk 0.308372
-    Rgnd_1 gnd N1/source 3.94653
-    Rgnd_2 N1/bulk N1/source 46.2316
-    Rin_0 in N1/gate 1.36649
-    Rout_0 out N1/drain 3.57249
-    Rout_1 out P1/drain 1.03677
-    Rout_2 N1/drain P1/drain 25810
-    Rvdd_0 vdd P1/bulk 0.350499 
+    XN1 N1/drain N1/gate N1/source N1/bulk nfet w=0.56 l=0.28
+    XP1 P1/drain N1/gate P1/source P1/bulk pfet w=1.12 l=0.28
+    Rgnd_0 gnd N1/bulk 1.3071
+    Rgnd_1 gnd N1/source 6.33576
+    Rin_0 in N1/gate 5.91755
+    Rout_0 out N1/drain 6.31413
+    Rout_1 out P1/drain 2.61663
+    Rvdd_0 vdd P1/bulk 1.58343
+    Rvdd_1 vdd P1/source 2.61018
+    C0 gnd 0 1.4219e-16 
     ...
+    gfpex warnings:
+      2 pins on 1 net(s) cover less than 25 % of the tiles they short, so the resistance next to them may read low (issue #134); the smallest: 'N1/gate' of net 'in' (17.8 %), 'P1/gate' of net 'in' (17.8 %). Tiles follow the narrowest metal, not the pins on them, so no setting refines them yet; treat these nets' resistances as lower bounds
 
 
 <div>
@@ -1088,70 +976,70 @@ display(
       <td>gnd</td>
       <td>gnd</td>
       <td>N1/bulk</td>
-      <td>0.31</td>
+      <td>1.31</td>
     </tr>
     <tr>
       <th>1</th>
       <td>gnd</td>
       <td>gnd</td>
       <td>N1/source</td>
-      <td>3.64</td>
+      <td>6.34</td>
     </tr>
     <tr>
       <th>2</th>
       <td>gnd</td>
       <td>N1/bulk</td>
       <td>N1/source</td>
-      <td>3.90</td>
+      <td>7.64</td>
     </tr>
     <tr>
       <th>3</th>
       <td>in</td>
       <td>in</td>
       <td>N1/gate</td>
-      <td>1.37</td>
+      <td>5.92</td>
     </tr>
     <tr>
       <th>4</th>
       <td>out</td>
       <td>out</td>
       <td>N1/drain</td>
-      <td>3.57</td>
+      <td>6.31</td>
     </tr>
     <tr>
       <th>5</th>
       <td>out</td>
       <td>out</td>
       <td>P1/drain</td>
-      <td>1.04</td>
+      <td>2.62</td>
     </tr>
     <tr>
       <th>6</th>
       <td>out</td>
       <td>N1/drain</td>
       <td>P1/drain</td>
-      <td>4.61</td>
+      <td>8.93</td>
     </tr>
     <tr>
       <th>7</th>
       <td>vdd</td>
       <td>vdd</td>
       <td>P1/bulk</td>
-      <td>0.35</td>
+      <td>1.58</td>
     </tr>
     <tr>
       <th>8</th>
       <td>vdd</td>
       <td>vdd</td>
       <td>P1/source</td>
-      <td>0.98</td>
+      <td>2.61</td>
     </tr>
     <tr>
       <th>9</th>
       <td>vdd</td>
       <td>P1/bulk</td>
       <td>P1/source</td>
-      <td>1.31</td>
+      <td>4.19</td>
     </tr>
   </tbody>
 </table>
@@ -1186,19 +1074,19 @@ display(
   <tbody>
     <tr>
       <th>gnd</th>
-      <td>0.215</td>
+      <td>0.336</td>
     </tr>
     <tr>
       <th>in</th>
-      <td>0.058</td>
+      <td>0.153</td>
     </tr>
     <tr>
       <th>out</th>
-      <td>0.138</td>
+      <td>0.243</td>
     </tr>
     <tr>
       <th>vdd</th>
-      <td>0.223</td>
+      <td>0.147</td>
     </tr>
   </tbody>
 </table>
@@ -1212,6 +1100,7 @@ We compare trip point, output swing and bandwidth; each must stay within 10% of 
 
 
 ```python
+signoff["post-layout within 10%"] = False  # until both simulations compare
 post_layout, post_layout_waveforms = measure_inverter(
     extracted_inverter, "post_layout"
 )
@@ -1260,7 +1149,7 @@ comparison.round(3)
       <th>trip_point_v</th>
       <td>1.519</td>
       <td>1.520</td>
-      <td>0.008</td>
+      <td>0.011</td>
     </tr>
     <tr>
       <th>swing_v</th>
@@ -1271,20 +1160,20 @@ comparison.round(3)
     <tr>
       <th>bandwidth_mhz</th>
       <td>166.466</td>
-      <td>164.155</td>
-      <td>-1.388</td>
+      <td>161.123</td>
+      <td>-3.210</td>
     </tr>
     <tr>
       <th>fall_delay_ps</th>
       <td>88.496</td>
-      <td>89.527</td>
-      <td>1.165</td>
+      <td>91.219</td>
+      <td>3.077</td>
     </tr>
     <tr>
       <th>rise_delay_ps</th>
       <td>99.649</td>
-      <td>100.745</td>
-      <td>1.100</td>
+      <td>102.537</td>
+      <td>2.898</td>
     </tr>
   </tbody>
 </table>
@@ -1292,7 +1181,7 @@ comparison.round(3)
 
 
     
-![png](inverter_design_flow_files/inverter_design_flow_33_1.png)
+![png](inverter_design_flow_files/inverter_design_flow_28_1.png)
     
 
 
