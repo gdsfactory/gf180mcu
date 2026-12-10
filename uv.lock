@@ -1285,7 +1285,7 @@ dev = [
 requires-dist = [
     { name = "gdsfactory", specifier = ">=9.45,<=9.51" },
     { name = "gfpex", marker = "extra == 'pex'", specifier = ">=0.4.0", index = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" },
-    { name = "gfschema", marker = "extra == 'pex'", specifier = ">=0.1.0", index = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" },
+    { name = "gfschema", marker = "extra == 'pex'", specifier = ">=0.2.0", index = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" },
     { name = "jupyter", marker = "extra == 'docs'" },
     { name = "kwasm", marker = "extra == 'docs'", specifier = "==0.3.3" },
     { name = "mkdocs-material", marker = "extra == 'docs'" },
@@ -1351,14 +1351,14 @@ wheels = [
 
 [[package]]
 name = "gfschema"
-version = "0.1.0"
+version = "0.2.0"
 source = { registry = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" }
 dependencies = [
     { name = "protobuf" },
 ]
-sdist = { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfschema/0.1.0/gfschema-0.1.0.tar.gz", hash = "sha256:198c9a987c422151ea179940168245570169ea4486f83cf40b2485a5bec11974" }
+sdist = { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfschema/0.2.0/gfschema-0.2.0.tar.gz", hash = "sha256:9fedf281fd93e3a3cf21a6c2418474e84c6a137fca8353175a77f7332bb57e41" }
 wheels = [
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfschema/0.1.0/gfschema-0.1.0-py3-none-any.whl", hash = "sha256:080d822062b53784e9799c44e48e2db5e7434223edf82c9faac142664a2c2f94" },
+    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfschema/0.2.0/gfschema-0.2.0-py3-none-any.whl", hash = "sha256:ca10c3cd13d6b75fadc8d5020f2a44d3d65cbf8400ab4dd5c08f9041f666855b" },
 ]
 
 [[package]]

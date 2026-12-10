@@ -46,7 +46,7 @@ docs = [
   "zensical>=0.0.40,<0.1.0",
   "rich"
 ]
-pex = ["gfpex>=0.4.0", "gfschema>=0.1.0"]
+pex = ["gfpex>=0.4.0", "gfschema>=0.2.0"]
 tests = ["pytest", "pytest-cov"]
 
 [tool.codespell]
