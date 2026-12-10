@@ -46,10 +46,10 @@ docs = [
   "zensical>=0.0.40,<0.1.0",
   "rich"
 ]
-lvs = ["gflvs", "kfnetlist", "pymoo>=0.6.0"]  # pymoo: gflvs imports it but only lists it as a dev dep
+lvs = ["gflvs>=0.3.1", "gfschema>=0.2.0", "oxymorph>=0.1.0"]
 tests = ["pytest", "pytest-cov"]
 # inverter design tutorial (notebooks/inverter_design_tutorial.ipynb): schematic, simulation, DRC, LVS, PEX
-tutorial = ["gf180mcu[lvs]", "oxymorph", "gfpex", "circulax", "kweb", "starlette<1", "fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
+tutorial = ["gf180mcu[lvs]", "gflvs>=0.3.1", "gfschema>=0.2.0", "gfpex>=0.4.1", "oxymorph>=0.1.0", "kweb", "starlette<1", "fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
 
 [tool.codespell]
 ignore-words-list = "inout,ags,souce,te,hepl,deivces,accomodate"
@@ -184,18 +184,18 @@ underlines = ["", "", ""]
 # also covers CVE-2026-0994.
 override-dependencies = ["protobuf>=7.36", "kfnetlist>=0.4.1", "numpy>=2.5.1"]
 
-[[tool.uv.index]]
 # GDSFactory+ private registry. Credentials come from the environment:
 # UV_INDEX_GFP_PRIVATE_USERNAME=user, UV_INDEX_GFP_PRIVATE_PASSWORD=<GF+ API key>.
+[[tool.uv.index]]
+explicit = true
 name = "gfp-private"
 url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple"
-explicit = true
 
 [tool.uv.sources]
+gf180mcu = { workspace = true }
 gflvs = { index = "gfp-private" }
 gfpex = { index = "gfp-private" }
-oxymorph = { index = "gfp-private" }
-circulax = { git = "https://github.com/gdsfactory/circulax", branch = "development" }
-gf180mcu = { workspace = true }
-# rev (not branch) must match gflvs's own kfnetlist source, or uv sees two URLs
+gfschema = { index = "gfp-private" }
+# kfnetlist main (0.4.x) for kfactory/gdsfactoryplus; see override-dependencies above
 kfnetlist = { git = "https://github.com/gdsfactory/kfnetlist.git", rev = "main" }
+oxymorph = { index = "gfp-private" }
