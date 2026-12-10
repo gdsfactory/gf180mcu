@@ -15,6 +15,8 @@ jobs:
           persist-credentials: false  # keep GITHUB_TOKEN out of .git/config
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # TODO: gfpex >= 0.4 ships from the gfp-private index (`uv sync --extra pex` with UV_INDEX_GFP_PRIVATE_USERNAME /
+      # UV_INDEX_GFP_PRIVATE_PASSWORD secrets); this git install of dev/diogo-main predates it.
       - name: Fetch gfpex (private, needs GFPEX_TOKEN)
         # The token lives only in this step, which runs git and nothing else: no ~/.gitconfig entry, no build hooks,
         # no tests. The remote URL is reset so the clone keeps no copy of it.

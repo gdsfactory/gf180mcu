@@ -20,8 +20,8 @@ test:
 	uv run pytest -s
 
 test-pex:
-	uv run --no-sync python -c "import gfpex.gfpex"  # fail here, not skip in pytest, if gfpex or a dependency is missing
-	uv run --no-sync pytest tests/test_pex_gf180mcu.py -v
+	uv run --extra pex python -c "import gfpex, gfschema"  # fail here, not skip in pytest, if gfpex or gfschema is missing
+	uv run --extra pex pytest tests/test_pex_gf180mcu.py -v
 
 test-ports:
 	uv run pytest -s tests/test_components.py::test_optical_port_positions

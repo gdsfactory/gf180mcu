@@ -46,6 +46,7 @@ docs = [
   "zensical>=0.0.40,<0.1.0",
   "rich"
 ]
+pex = ["gfpex>=0.4.0", "gfschema>=0.1.0"]
 tests = ["pytest", "pytest-cov"]
 
 [tool.codespell]
@@ -173,3 +174,19 @@ start_string = "<!-- towncrier release notes start -->\n"
 template = ".changelog.d/changelog_template.jinja"
 title_format = "## [{version}](https://github.com/gdsfactory/gf180mcu/releases/tag/v{version}) - {project_date}"
 underlines = ["", "", ""]
+
+[tool.uv]
+# gfschema (`pex` extra) needs protobuf>=7.35.1: this lifts vlsir's protobuf<5 cap for the whole project;
+# protobuf>=7.36 also covers CVE-2026-0994.
+override-dependencies = ["protobuf>=7.36"]
+
+# GDSFactory+ private registry. Credentials come from the environment:
+# UV_INDEX_GFP_PRIVATE_USERNAME=user, UV_INDEX_GFP_PRIVATE_PASSWORD=<GF+ API key>.
+[[tool.uv.index]]
+explicit = true
+name = "gfp-private"
+url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple"
+
+[tool.uv.sources]
+gfpex = { index = "gfp-private" }
+gfschema = { index = "gfp-private" }
