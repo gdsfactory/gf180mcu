@@ -249,15 +249,23 @@ The AC sweep, biased at the trip point, gives the small-signal bandwidth.
 ```python
 def run_ngspice(deck: str, analysis: str, label: str) -> np.ndarray:
     (BUILD / f"{label}_{analysis}.cir").write_text(deck)
+    # ngspice exits 0 even when a .control command fails and writes nothing:
+    # remove the previous run's table so it can never be read in its place
+    waveform_table = BUILD / f"{analysis}.txt"
+    waveform_table.unlink(missing_ok=True)
     run = subprocess.run(
         ["ngspice", "-b", f"{label}_{analysis}.cir"],
         cwd=BUILD,
         capture_output=True,
         text=True,
     )
-    if run.returncode != 0:
-        raise RuntimeError(run.stdout[-2000:] + run.stderr[-2000:])
-    return np.loadtxt(BUILD / f"{analysis}.txt")
+    if run.returncode != 0 or not waveform_table.exists():
+        raise RuntimeError(
+            f"ngspice wrote no {waveform_table.name} for {label}:\n"
+            + run.stdout[-2000:]
+            + run.stderr[-2000:]
+        )
+    return np.loadtxt(waveform_table)
 
 
 def first_crossing(
@@ -880,6 +888,8 @@ assert not shorted_clean and not wrong_size_clean
     output shorted to VDD:
                   category                                         message
     LVS/net_count_mismatch net:electrical: 4 in the reference, 3 in layout
+
+
     schematic NMOS twice as wide as the layout:
                   category                                                                  message
     LVS/parameter_mismatch inverter_layout/nfet_0<nfet>: w is 1.12 in the reference, 0.56 in layout
