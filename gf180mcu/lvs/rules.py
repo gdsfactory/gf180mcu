@@ -232,6 +232,10 @@ NO_MARKER_TEMPLATES: frozenset[str] = frozenset(
 GATE_REACH = 1.0  # gate → its poly2 and contacted metal1 gate pads
 SD_REACH = 2.0  # gate → S/D comp
 TAP_REACH = 3.0  # gate → bulk tap comp
+# gate → separate bulk tap COMP, for mos()'s glue. A tap butting the FET's implant sits 0.23 + 0.16 = 0.39
+# beyond the channel (FET and tap implant enclosures of COMP): the inverter tutorial's taps bind from 0.39
+# (measured). 0.4 is the smallest round value above it; the foundry 7T std cells (INV_X1_7T5P0) draw no tap, so set no bound.
+BULK_TAP_GLUE_REACH = 0.4
 MOSCAP_REACH = 1.0  # mos_cap_mk → gate poly2/pads and S/D comp
 MIM_BOTTOM_REACH = 4.0  # cap_mk → metal2 bottom-plate route
 DIODE_TAP_REACH = 2.0  # nd2ps/pd2nw junction → opposite tap comp
@@ -295,6 +299,10 @@ def mos(name: str, gate: Region, sd_imp: Region, tap_imp: Region) -> DeviceTempl
                 "w", gate, "sum_y_size"
             ),  # schematic w = w_gate*nf (report used the per-finger mean)
             par("nf", gate, "count"),
+            # glue: reaches a separate tap, so Bulk joins the device (gflvs groups regions by bbox overlap)
+            # TODO(gflvs#133): bbox grouping also merges same-type FETs whose gates are within
+            # 2 * BULK_TAP_GLUE_REACH; drop the glue once grouping selects by interaction.
+            par("glue", grow(gate, BULK_TAP_GLUE_REACH), "count"),
         ],
         # S/D are symmetric: LVS may swap them
         {LVS_EQUIVALENT_TERMINALS_PROPERTY: "Drain,Source"},

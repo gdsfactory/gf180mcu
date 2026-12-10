@@ -245,7 +245,9 @@ def test_pcell_extracts(
     assert [d.class_name for d in devices] == [pcell.__name__]
     (d,) = devices
     assert len(d.terminals) == n_terminals
-    assert {p.name: p.value for p in d.parameters} == pytest.approx(params, rel=1e-3)
+    # "glue" only groups a MOS with its separate tap (rules.mos); it is no device parameter
+    measured = {p.name: p.value for p in d.parameters if p.name != "glue"}
+    assert measured == pytest.approx(params, rel=1e-3)
     # terminal names are the PCell's logical pins, its port names where it registers none
     pins = {p.name for p in component.pins} or {p.name for p in component.ports}
     names = {t.name for t in d.terminals}
@@ -329,6 +331,60 @@ def test_inv_gate_not_shorted_to_rails() -> None:
     others = {net for (_, term), net in net_of.items() if term != "Gate"}
     assert len(gates) == 1  # both gates on the input net
     assert not gates & others
+
+
+def _add_rectangle(
+    component: gf.Component, layer: Any, x0: float, y0: float, x1: float, y1: float
+) -> None:
+    """Draw an axis-aligned rectangle (µm) on *layer*."""
+    component.add_polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], layer=layer)
+
+
+@pytest.mark.parametrize("cell_name", ["nfet", "pfet"])
+def test_separate_tap_is_bulk(cell_name: str, tmp_path: Path) -> None:
+    """A guard-ring-off FET with a separate tap below it, strapped to its Source as in the inverter tutorial,
+    extracts a Bulk terminal on the tap's net (the foundry 7T std cells, e.g. INV_X1_7T5P0, draw no tap)."""
+    is_pfet = cell_name == "pfet"
+    layout = gf.Component()
+    fet = layout.add_ref(
+        getattr(cells, cell_name)(l_gate=0.28, w_gate=0.56, grw=0, gate_con_pos="top")
+    )
+    # tap as the tutorial draws it: COMP 0.39 below the channel, its implant butting the FET's
+    # (FET implant 0.23 + tap implant 0.16 beyond COMP); one contact, metal1 strapped to the Source
+    tap_top, tap_bottom = -0.28 - 0.39, -0.28 - 0.39 - 0.36
+    _add_rectangle(layout, LAYER.comp, -0.5, tap_bottom, 0.5, tap_top)
+    tap_implant = LAYER.nplus if is_pfet else LAYER.pplus
+    _add_rectangle(layout, tap_implant, -0.66, tap_bottom - 0.16, 0.66, tap_top + 0.16)
+    tap_center = (tap_top + tap_bottom) / 2
+    _add_rectangle(
+        layout, LAYER.contact, -0.11, tap_center - 0.11, 0.11, tap_center + 0.11
+    )
+    _add_rectangle(layout, LAYER.metal1, -0.17, tap_bottom, 0.515, tap_top)
+    source_x = fet.ports["Source_0"].dcenter[0]
+    _add_rectangle(layout, LAYER.metal1, source_x - 0.115, tap_top, source_x + 0.115, 0)
+    if is_pfet:  # grw=0 draws no nwell: one nwell holds the pfet and its n+ tap
+        well = layout.dbbox().enlarged(0.5)
+        _add_rectangle(
+            layout, LAYER.nwell, well.left, well.bottom, well.right, well.top
+        )
+    layout.flatten()  # a device is extracted from one cell's own polygons
+    _, layout_to_netlist, _ = gflvs.layout_to_netlist(
+        gflvs.layout_component_to_gdstk_library(layout, tmp_path),
+        replace(rules.DEFAULT_LVS_CONFIG, topcell=layout.name),
+    )
+    assert [d.class_name for d in layout_to_netlist.devices[1:]] == [cell_name]
+    net_by_terminal = {
+        terminal.device_terminal_name: net.name
+        for net in layout_to_netlist.nets
+        for terminal in net.connected_terminals
+    }
+    assert "Bulk" in net_by_terminal, sorted(net_by_terminal)
+    # the strap is the tap's only connection: Bulk shares a net with one S/D terminal, never with Gate
+    assert net_by_terminal["Bulk"] in {
+        net_by_terminal["Drain"],
+        net_by_terminal["Source"],
+    }
+    assert net_by_terminal["Bulk"] != net_by_terminal["Gate"]
 
 
 def test_resistor_width_any_orientation() -> None:
