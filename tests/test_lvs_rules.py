@@ -297,9 +297,6 @@ def test_single_fet_lvs_clean(cell_name: str, tmp_path: Path) -> None:
     assert is_clean
 
 
-@pytest.mark.xfail(
-    strict=True, reason="gflvs#204: polygon holes dropped in terminal geometry"
-)
 @pytest.mark.parametrize("cell_name", ["nfet", "pfet"])
 def test_guard_ring_fet_lvs_clean(cell_name: str, tmp_path: Path) -> None:
     """The default nfet/pfet (guard-ring bulk tap) is LVS clean against its one-device schematic."""
