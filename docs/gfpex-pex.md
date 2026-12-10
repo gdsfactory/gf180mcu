@@ -46,5 +46,5 @@ coarse polygons and has not been refit.
 make test-pex
 ```
 
-The tests skip when gfpex is not installed. In CI, run the manual **Test PEX rules with gfpex** workflow; it needs
-the `GFPEX_TOKEN` secret.
+The tests skip when gfpex is not installed. In CI, run the manual **Test PEX rules with gfpex** workflow; the repo
+needs the `UV_INDEX_GFP_PRIVATE_USERNAME` and `UV_INDEX_GFP_PRIVATE_PASSWORD` secrets for the private index.
