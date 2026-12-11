@@ -131,7 +131,7 @@ print(oxymorph.write_spice(schematic))
     XP1 out in vdd vdd pfet w=1.12 l=0.28
     .ends inverter
     .end
-    
+
 
 
 ## 3. Testbench
@@ -228,7 +228,7 @@ print(spice_deck(schematic, "ac", trip_point_v=1.5))
     .subckt pfet d g s b w=1 l=1
     M0 d g s b pmos_3p3 w={w*1e-6} l={l*1e-6}
     .ends pfet
-    
+
     .control
     alter @VIN[dc] = 1.5
     alter @VIN[acmag] = 1
@@ -236,7 +236,7 @@ print(spice_deck(schematic, "ac", trip_point_v=1.5))
     wrdata ac.txt vm(out)
     .endc
     .end
-    
+
 
 
 ## 4. Simulation before layout
@@ -372,9 +372,9 @@ assert pre_layout["swing_v"] > 0.9 * SUPPLY_VOLTAGE
 ```
 
 
-    
+
 ![png](inverter_design_flow_files/inverter_design_flow_9_0.png)
-    
+
 
 
 ## 5. Layout
@@ -556,9 +556,9 @@ print(f"cell size: {layout.dxsize:.2f} um x {layout.dysize:.2f} um")
     cell size: 2.50 um x 4.59 um
 
 
-    
+
 ![png](inverter_design_flow_files/inverter_design_flow_11_1.png)
-    
+
 
 
 kweb serves the layout to an interactive viewer when you run the notebook (pan, zoom, toggle layers).
@@ -950,7 +950,7 @@ display(
     Rout_1 out P1/drain 2.61663
     Rvdd_0 vdd P1/bulk 1.58343
     Rvdd_1 vdd P1/source 2.61018
-    C0 gnd 0 1.4219e-16 
+    C0 gnd 0 1.4219e-16
     ...
     gfpex warnings:
       2 pins on 1 net(s) cover less than 25 % of the tiles they short, so the resistance next to them may read low (issue #134); the smallest: 'N1/gate' of net 'in' (17.8 %), 'P1/gate' of net 'in' (17.8 %). Tiles follow the narrowest metal, not the pins on them, so no setting refines them yet; treat these nets' resistances as lower bounds
@@ -1190,9 +1190,9 @@ comparison.round(3)
 </div>
 
 
-    
+
 ![png](inverter_design_flow_files/inverter_design_flow_28_1.png)
-    
+
 
 
 ## 10. Sign-off summary
@@ -1246,4 +1246,3 @@ assert all(signoff.values()), signoff
   </tbody>
 </table>
 </div>
-
