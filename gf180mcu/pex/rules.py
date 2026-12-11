@@ -4,7 +4,8 @@ Usage::
 
     from gf180mcu.pex.rules import DEFAULT_PEX_RULES_CONFIG
 
-Every value is carried over unchanged from gf-pex ``gfpexconfg/gf180mcuD.py`` (from KPEX);
+Every value except the capacitance fitting factors (FASTERCAP-FIT) is carried over unchanged from gf-pex
+``gfpexconfg/gf180mcuD.py`` (from KPEX);
 ``gf180mcuD.py:<line>`` in a tag refers to that file. A tag on a block comment applies to every number in the
 block; a number with its own trailing tag overrides it.
 
@@ -12,7 +13,7 @@ Provenance tags:
     FOUNDRY <source>   value stated by a GF180MCU PDK document (gf180mcu-pdk.readthedocs.io)
     DERIVED <formula>  computed from other values (C = 8.854·k/t aF/µm², stacked thicknesses, ...)
     ASSUMED <source>   taken from KPEX / Magic's gf180mcuD tech data, no foundry page cited for it
-    PALACE-FIT         fitted with gf-pex benchmarks/palace_benchmark.py (pending: TODO(palace))
+    FASTERCAP-FIT      fitted against FasterCap Maxwell matrices (pind-gnn capacitance_fit)
 
 Units (gfpex techfile): µm; sheet resistance mΩ/sq; contact/via resistance mΩ/cut; area, overlap and substrate
 capacitance aF/µm²; perimeter and side-overlap aF/µm; sidewall in Magic form, `capacitance` aF/µm at a
@@ -29,6 +30,7 @@ capacitance aF/µm²; perimeter and side-overlap aF/µm; sidewall in Magic form,
 from __future__ import annotations
 
 from gfpex.gfpex import (
+    CapacitanceFittingFactors,
     CapacitanceInfo,
     ComputedLayerInfo,
     ComputedLayerKind,
@@ -607,7 +609,7 @@ def _build_process_stack(tech: Techfile) -> None:
                 z=0.312,
                 reference="fox",
                 contact_above=Contact(
-                    name="M1-Nplus",
+                    name="m1_nsd_con",
                     layer_below="Nplus",
                     metal_above="Metal1",
                     thickness=0.9361,
@@ -626,7 +628,7 @@ def _build_process_stack(tech: Techfile) -> None:
                 z=0.312,
                 reference="fox",
                 contact_above=Contact(
-                    name="M1-Pplus",
+                    name="m1_psd_con",
                     layer_below="Pplus",
                     metal_above="Metal1",
                     thickness=0.9361,
@@ -656,7 +658,7 @@ def _build_process_stack(tech: Techfile) -> None:
                 z=0.32,
                 thickness=0.2,
                 contact_above=Contact(
-                    name="M1-Poly",
+                    name="m1_poly_con",
                     layer_below="Poly2",
                     metal_above="Metal1",
                     thickness=0.4299,
@@ -906,7 +908,7 @@ def _build_parasitics(tech: Techfile) -> None:
     # FOUNDRY elec_specs_5_2 (gf180mcuD.py:848-856)
     ri.contacts.append(
         ContactResistance(
-            contact_name="M1-Nplus",
+            contact_name="m1_nsd_con",
             device_layer_name="Nplus",
             layer_above="Metal1",
             resistance=6300,
@@ -914,7 +916,7 @@ def _build_parasitics(tech: Techfile) -> None:
     )
     ri.contacts.append(
         ContactResistance(
-            contact_name="M1-Pplus",
+            contact_name="m1_psd_con",
             device_layer_name="Pplus",
             layer_above="Metal1",
             resistance=5200,
@@ -922,7 +924,7 @@ def _build_parasitics(tech: Techfile) -> None:
     )
     ri.contacts.append(
         ContactResistance(
-            contact_name="M1-Poly",
+            contact_name="m1_poly_con",
             device_layer_name="Poly2",
             layer_above="Metal1",
             resistance=5900,
@@ -931,7 +933,7 @@ def _build_parasitics(tech: Techfile) -> None:
 
     # via resistance (mΩ/CNT)
     # ASSUMED KPEX gf180mcuD.py:859-864
-    ri.vias.append(ViaResistance(via_name="M1-Poly", resistance=5900))
+    ri.vias.append(ViaResistance(via_name="m1_poly_con", resistance=5900))
     ri.vias.append(ViaResistance(via_name="Via1", resistance=4500))
     ri.vias.append(ViaResistance(via_name="Via2", resistance=4500))
     ri.vias.append(ViaResistance(via_name="Via3", resistance=4500))
@@ -1419,6 +1421,53 @@ def _build_parasitics(tech: Techfile) -> None:
             in_layer_name="Metal4", out_layer_name="Metal5", capacitance=34.954
         )
     )
+
+    # FASTERCAP-FIT
+    # BEGIN fitted capacitance factors: FasterCap Maxwell matrices of 3000 generated
+    # designs (pind-gnn capacitance_fit, gfpex shielding terms); median
+    # |log(gfpex / FasterCap)| coupling 0.243, substrate 0.154
+    ci.fitting_factors = CapacitanceFittingFactors(
+        sidewall_scaling_factor=0.973231,
+        sidewall_fringing_exponent=1.06386,
+        fringe_shielding_factor=3.19661,
+        substrate_fringe_shielding_factor=3.91908,
+        sidewall_total_factor=0.998901,
+        sidewall_total_exponent=0.810027,
+        sidewall_shielded_factor=-4.99999,
+        sidewall_shielded_exponent=0.950606,
+        sidewall_offset=-0.148786,
+        overlap_total_factor=1.16331,
+        overlap_total_exponent=0.932547,
+        overlap_shielded_factor=4.32467,
+        overlap_shielded_exponent=0.553485,
+        overlap_offset=0.00535719,
+        halo_total_factor=0.254494,
+        halo_total_exponent=1.41874,
+        halo_shielded_factor=0.355409,
+        halo_shielded_exponent=1.32313,
+        halo_offset=0.757798,
+        halo_length_total_factor=1.46887,
+        halo_length_total_exponent=1.18906,
+        halo_length_shielded_factor=1.47858,
+        halo_length_shielded_exponent=1.17835,
+        halo_length_offset=-0.0712358,
+        substrate_overlap_total_factor=0.962786,
+        substrate_overlap_total_exponent=0.669273,
+        substrate_overlap_shielded_factor=1.76135,
+        substrate_overlap_shielded_exponent=0.960142,
+        substrate_overlap_offset=-0.0282792,
+        substrate_halo_total_factor=0.707352,
+        substrate_halo_total_exponent=0.766878,
+        substrate_halo_shielded_factor=0.575025,
+        substrate_halo_shielded_exponent=0.800372,
+        substrate_halo_offset=-0.0343171,
+        substrate_halo_length_total_factor=0.857299,
+        substrate_halo_length_total_exponent=0.947619,
+        substrate_halo_length_shielded_factor=0.686339,
+        substrate_halo_length_shielded_exponent=0.963662,
+        substrate_halo_length_offset=-0.0138621,
+    )
+    # END fitted capacitance factors
 
 
 def _build() -> Techfile:

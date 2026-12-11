@@ -1,0 +1,23 @@
+info: {}
+name: bulk_tap_Dp_W1_RAEOC0p07_CS0p22_CS0p25_IEOA0p16_MEOC0p0_07620739
+ports:
+  BULK:
+    center:
+    - 0
+    - 0
+    layer: metal1
+    name: BULK
+    orientation: 90
+    port_type: electrical
+    width: 0.81
+settings:
+  doping: p
+  rules:
+    active_enclosure_of_contact: 0.07
+    contact_size: 0.22
+    contact_space: 0.25
+    implant_enclosure_of_active: 0.16
+    metal1_enclosure_of_contact: 0.06
+    nwell_enclosure_of_active: 0.12
+    nwell_min_width: 0.86
+  width: 1
