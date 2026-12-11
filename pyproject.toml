@@ -50,7 +50,7 @@ lvs = ["gflvs>=0.3.2", "gfschema>=0.2.0", "oxymorph>=0.1.0"]
 pex = ["gfpex>=0.4.1", "gfschema>=0.2.0"]
 tests = ["pytest", "pytest-cov"]
 # inverter design tutorial (notebooks/inverter_design_tutorial.ipynb): schematic, simulation, DRC, LVS, PEX
-tutorial = ["gf180mcu[lvs,pex]", "kweb", "starlette<1", "fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
+tutorial = ["gf180mcu[lvs,pex]", "fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
 
 [tool.codespell]
 ignore-words-list = "inout,ags,souce,te,hepl,deivces,accomodate"

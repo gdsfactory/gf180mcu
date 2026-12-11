@@ -8,7 +8,7 @@ parasitic extraction and post-layout simulation.
 |---|---|
 | Schematic and testbench | [oxymorph](https://github.com/gdsfactory/oxymorph) |
 | Circuit simulation | ngspice, with the foundry BSIM4 models |
-| Layout | gdsfactory, viewed with [kweb](https://github.com/gdsfactory/kweb) |
+| Layout | gdsfactory |
 | Design rule check (DRC) | drcgen, run locally |
 | Layout versus schematic (LVS) | gflvs |
 | Parasitic extraction (PEX) | gfpex |
@@ -32,6 +32,9 @@ from pathlib import Path
 
 import gdsfactory as gf
 import gf180mcu
+import klayout.db
+import klayout.lay
+import klayout.rdb
 import matplotlib.pyplot as plt
 import numpy as np
 import oxymorph
@@ -39,7 +42,7 @@ import pandas as pd
 from gf180mcu.cells import bulk_tap, nfet, pfet
 from gf180mcu.layers import layer
 from gf180mcu.schematic import MODEL_DIR
-from IPython.display import IFrame, display
+from IPython.display import Image, display
 
 gf180mcu.PDK.activate()
 
@@ -324,12 +327,16 @@ pd.Series(pre_layout, name="pre-layout")
 ```
 
 
+
+
     trip_point_v       1.519450
     swing_v            3.300000
     bandwidth_mhz    166.466001
     fall_delay_ps     88.496056
     rise_delay_ps     99.649058
     Name: pre-layout, dtype: float64
+
+
 
 
 ```python
@@ -557,26 +564,10 @@ print(f"cell size: {layout.dxsize:.2f} um x {layout.dysize:.2f} um")
 
 
 
+
 ![png](inverter_design_flow_files/inverter_design_flow_11_1.png)
 
 
-
-kweb serves the layout to an interactive viewer when you run the notebook (pan, zoom, toggle layers).
-The static picture above is what ends up in the PDF.
-
-
-```python
-os.environ["KWEB_FILESLOCATION"] = str(
-    BUILD
-)  # kweb reads this when it is imported
-from kweb.server_jupyter import start as start_kweb
-
-# kweb serves on KWEB_PORT (default 8081); the frames below point there
-KWEB_VIEWER = f"http://localhost:{os.environ.get('KWEB_PORT', '8081')}/view"
-
-start_kweb()
-IFrame(f"{KWEB_VIEWER}?file=inverter.gds", width="100%", height=500)
-```
 
 ## 6. Design rule check (DRC)
 
@@ -606,23 +597,70 @@ def run_drc(gds: Path) -> dict[str, int]:
     return json.loads(result.stdout.splitlines()[-1])
 
 
+def plot_drc_markers(gds: Path) -> None:
+    """Show the layout and, as red boxes named by their rule,
+    every marker of the DRC report next to it (`.lyrdb`)."""
+    view = klayout.lay.LayoutView()
+    view.load_layout(str(gds))
+    view.max_hier()
+    layer_properties = gds.with_suffix(".lyp")
+    gf.get_active_pdk().layer_views.to_lyp(layer_properties)
+    view.load_layer_props(str(layer_properties))
+    view.zoom_fit()
+    view.zoom_out()  # room for the markers past the layout edge
+    report = klayout.rdb.ReportDatabase("")
+    report.load(str(gds.with_suffix(".lyrdb")))
+    rule_names = {
+        category.rdb_id(): category.name()
+        for category in report.each_category()
+    }
+    markers = []  # a marker is drawn only while it is referenced
+    for item in report.each_item():
+        for value in item.each_value():
+            if value.is_string():
+                continue
+            shape = next(
+                getattr(value, kind)()
+                for kind in ("box", "polygon", "edge_pair", "edge", "path")
+                if getattr(value, f"is_{kind}")()
+            )
+            for marker_shape in (
+                shape.bbox().enlarged(0.05),
+                klayout.db.DText(
+                    rule_names[item.category_id()],
+                    shape.bbox().right + 0.1,
+                    shape.bbox().top,
+                ),
+            ):
+                marker = klayout.lay.Marker(view)
+                marker.set(marker_shape)
+                marker.color = 0xFF0000
+                marker.line_width = 2
+                markers.append(marker)
+    display(Image(view.get_pixels_with_options(800, 600).to_png_data()))
+
+
 drc_violations = run_drc(gds_path)
 signoff["DRC clean"] = not drc_violations
 print("DRC violations:", drc_violations or "none")
-IFrame(
-    f"{KWEB_VIEWER}?file=inverter.gds&rdb=inverter.lyrdb",
-    width="100%",
-    height=500,
-)
+plot_drc_markers(gds_path)
 ```
 
     DRC violations: none
+
+
+
+
+![png](inverter_design_flow_files/inverter_design_flow_13_1.png)
+
+
 
 ### What a failing DRC run looks like
 
 Here is the same inverter with two common mistakes: a metal-1 line half the 0.23 um minimum width,
 and the output strap stretched to 0.1 um from the VDD rail (the minimum metal-1 spacing is 0.23 um).
-DRC names the broken rule for each, and kweb marks where it is; open the marker browser to step through them.
+DRC names the broken rule for each, and the plot draws each marker as a red box labelled with its rule.
+
 
 
 ```python
@@ -664,12 +702,7 @@ assert {"M1.1", "M1.2a"} <= broken_drc_violations.keys(), broken_drc_violations
 display(
     pd.Series(broken_drc_violations, name="violations").rename_axis("rule")
 )
-IFrame(
-    f"{KWEB_VIEWER}?file=inverter_drc_errors.gds"
-    "&rdb=inverter_drc_errors.lyrdb",
-    width="100%",
-    height=500,
-)
+plot_drc_markers(BUILD / "inverter_drc_errors.gds")
 ```
 
 
@@ -678,7 +711,12 @@ IFrame(
     M1.2a    1
     Name: violations, dtype: int64
 
-![inverter_drc_errors: DRC markers in red](inverter_design_flow_files/inverter_drc_errors.png)
+
+
+
+![png](inverter_design_flow_files/inverter_design_flow_15_1.png)
+
+
 
 ## 7. Layout versus schematic (LVS)
 
@@ -749,6 +787,7 @@ display(lvs_errors(lvs_report))
     LVS: the netlists match
 
 
+
 <div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -775,6 +814,7 @@ display(lvs_errors(lvs_report))
   </tbody>
 </table>
 </div>
+
 
 
 ```python
@@ -806,6 +846,8 @@ assert all("Bulk" in terminals for terminals in device_terminals.values()), (
 )
 lvs_summary
 ```
+
+
 
 
 <div>
@@ -851,11 +893,13 @@ lvs_summary
 </div>
 
 
+
 ### What a failing LVS run looks like
 
 Two classic mistakes: a metal-1 bridge that shorts the output to VDD,
 and a schematic whose NMOS is twice as wide as the one drawn.
 gflvs names each problem.
+
 
 
 ```python
@@ -888,8 +932,6 @@ assert not shorted_clean and not wrong_size_clean
     output shorted to VDD:
                   category                                         message
     LVS/net_count_mismatch net:electrical: 4 in the reference, 3 in layout
-
-
     schematic NMOS twice as wide as the layout:
                   category                                                                  message
     LVS/parameter_mismatch inverter_layout/nfet_0<nfet>: w is 1.12 in the reference, 0.56 in layout
@@ -901,6 +943,7 @@ gfpex computes the resistance of every wire and contact and the capacitance of e
 between nets, from the PDK's process stack (`DEFAULT_PEX_RULES_CONFIG`).
 It reads the record gflvs wrote as is: LVS's cross-reference names everything after the schematic,
 and the pins are the ones LVS read from the layout's labels.
+
 
 
 ```python
@@ -954,6 +997,7 @@ display(
     ...
     gfpex warnings:
       2 pins on 1 net(s) cover less than 25 % of the tiles they short, so the resistance next to them may read low (issue #134); the smallest: 'N1/gate' of net 'in' (17.8 %), 'P1/gate' of net 'in' (17.8 %). Tiles follow the narrowest metal, not the pins on them, so no setting refines them yet; treat these nets' resistances as lower bounds
+
 
 
 <div>
@@ -1056,6 +1100,7 @@ display(
 </div>
 
 
+
 <div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -1131,6 +1176,8 @@ comparison.round(3)
 ```
 
 
+
+
 <div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -1191,7 +1238,9 @@ comparison.round(3)
 
 
 
-![png](inverter_design_flow_files/inverter_design_flow_28_1.png)
+
+
+![png](inverter_design_flow_files/inverter_design_flow_26_1.png)
 
 
 
