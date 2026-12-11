@@ -180,6 +180,11 @@ title_format = "## [{version}](https://github.com/gdsfactory/gf180mcu/releases/t
 underlines = ["", "", ""]
 
 [tool.uv]
+# 7-day dependency cooldown (semgrep uv-missing-dependency-cooldown).
+exclude-newer = "7 days"
+# First-party GF+ packages from the private index carry no upload date, so the cooldown cannot apply to them.
+# ray 2.61.0 (needed by gfpex>=0.4.1) was published 2026-12-05; remove the ray override after 2026-12-12.
+exclude-newer-package = { gflvs = false, gfpex = false, gfschema = false, oxymorph = false, ray = "2026-12-05T12:00:00Z" }
 # gflvs (`lvs` extra) needs kfnetlist main (0.4.x, protobuf>=7.36) and numpy>=2.5.1. These lift circulax's
 # kfnetlist<0.4 pin, vlsir's protobuf cap and tidy3d's numpy<2.5 cap for the whole project; protobuf>=7.36
 # also covers CVE-2026-0994.
