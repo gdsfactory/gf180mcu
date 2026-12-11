@@ -20,8 +20,8 @@ test:
 	uv run pytest -s
 
 test-pex:
-	uv run --no-sync python -c "import gfpex.gfpex"  # fail here, not skip in pytest, if gfpex or a dependency is missing
-	uv run --no-sync pytest tests/test_pex_gf180mcu.py -v
+	uv run --extra pex python -c "import gfpex, gfschema"  # fail here, not skip in pytest, if gfpex or gfschema is missing
+	uv run --extra pex pytest tests/test_pex_gf180mcu.py -v
 
 test-ports:
 	uv run pytest -s tests/test_components.py::test_optical_port_positions
@@ -61,8 +61,6 @@ nbdocs:
 	find notebooks -maxdepth 1 -mindepth 1 -name "*.ipynb" ! -name "inverter_design_tutorial.ipynb" | sort | \
 		xargs -P4 -I{} uv run --extra docs jupyter nbconvert \
 			--execute --to markdown --embed-images {} --output-dir docs
-	# committed outputs: running it needs ngspice, a drctesting checkout and gfpex (see the notebook)
-	uv run --extra docs jupyter nbconvert --to markdown --embed-images notebooks/inverter_design_tutorial.ipynb --output-dir docs
 	uv run python docs/hooks.py docs/intro.md
 
 sync-docs:

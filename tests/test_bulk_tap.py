@@ -6,9 +6,9 @@ import subprocess
 from pathlib import Path
 
 import gdsfactory as gf
-import klayout.db as kdb
 import pytest
 
+import klayout.db as kdb
 from gf180mcu.cells.bulk_tap import GF180_BULK_TAP_RULES, bulk_tap
 from gf180mcu.layers import layer
 

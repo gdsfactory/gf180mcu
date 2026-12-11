@@ -46,10 +46,11 @@ docs = [
   "zensical>=0.0.40,<0.1.0",
   "rich"
 ]
-lvs = ["gflvs", "kfnetlist", "pymoo>=0.6.0"]  # pymoo: gflvs imports it but only lists it as a dev dep
+lvs = ["gflvs>=0.3.2", "gfschema>=0.2.0", "oxymorph>=0.1.0"]
+pex = ["gfpex>=0.4.1", "gfschema>=0.2.0"]
 tests = ["pytest", "pytest-cov"]
 # inverter design tutorial (notebooks/inverter_design_tutorial.ipynb): schematic, simulation, DRC, LVS, PEX
-tutorial = ["gf180mcu[lvs]", "oxymorph", "gfpex", "circulax", "kweb", "starlette<1", "fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
+tutorial = ["gf180mcu[lvs,pex]", "fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
 
 [tool.codespell]
 ignore-words-list = "inout,ags,souce,te,hepl,deivces,accomodate"
@@ -179,23 +180,28 @@ title_format = "## [{version}](https://github.com/gdsfactory/gf180mcu/releases/t
 underlines = ["", "", ""]
 
 [tool.uv]
+# 7-day dependency cooldown (semgrep uv-missing-dependency-cooldown).
+exclude-newer = "7 days"
+# First-party GF+ packages from the private index carry no upload date, so the cooldown cannot apply to them.
+# ray 2.61.0 (needed by gfpex>=0.4.1) was published 2026-12-05; remove the ray override after 2026-12-12.
+exclude-newer-package = { gflvs = false, gfpex = false, gfschema = false, oxymorph = false, ray = "2026-12-05T12:00:00Z" }
 # gflvs (`lvs` extra) needs kfnetlist main (0.4.x, protobuf>=7.36) and numpy>=2.5.1. These lift circulax's
 # kfnetlist<0.4 pin, vlsir's protobuf cap and tidy3d's numpy<2.5 cap for the whole project; protobuf>=7.36
 # also covers CVE-2026-0994.
 override-dependencies = ["protobuf>=7.36", "kfnetlist>=0.4.1", "numpy>=2.5.1"]
 
-[[tool.uv.index]]
 # GDSFactory+ private registry. Credentials come from the environment:
 # UV_INDEX_GFP_PRIVATE_USERNAME=user, UV_INDEX_GFP_PRIVATE_PASSWORD=<GF+ API key>.
+[[tool.uv.index]]
+explicit = true
 name = "gfp-private"
 url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple"
-explicit = true
 
 [tool.uv.sources]
+gf180mcu = { workspace = true }
 gflvs = { index = "gfp-private" }
 gfpex = { index = "gfp-private" }
-oxymorph = { index = "gfp-private" }
-circulax = { git = "https://github.com/gdsfactory/circulax", branch = "development" }
-gf180mcu = { workspace = true }
-# rev (not branch) must match gflvs's own kfnetlist source, or uv sees two URLs
+gfschema = { index = "gfp-private" }
+# kfnetlist main (0.4.x) for kfactory/gdsfactoryplus; see override-dependencies above
 kfnetlist = { git = "https://github.com/gdsfactory/kfnetlist.git", rev = "main" }
+oxymorph = { index = "gfp-private" }

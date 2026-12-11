@@ -6,63 +6,68 @@ from itertools import pairwise
 
 import pytest
 
-pytest.importorskip(
-    "gfpex.gfpex"
-)  # not bare "gfpex": a folder named gfpex on sys.path would satisfy it
+gfpex = pytest.importorskip("gfpex")
+gfschema = pytest.importorskip("gfschema")
 
-from gfpex.gfpex import Contact, Techfile
-
-from gf180mcu.layers import LAYER
-from gf180mcu.pex.rules import DEFAULT_PEX_RULES_CONFIG as CFG
+from gf180mcu.layers import LAYER  # noqa: E402
+from gf180mcu.pex.rules import DEFAULT_PEX_RULES_CONFIG as CFG  # noqa: E402
 
 # Carried over unchanged from KPEX (gf-pex gfpexconfg/gf180mcuD.py): the capacitance tables use LVPWELL,
 # which has no LayerInfo. Remove it from here once a LVPWELL layer is added.
 KNOWN_UNRESOLVED = {"LVPWELL"}
 
-
-def _contacts() -> list[Contact]:
-    found = []
-    for s in CFG.process_stack.layers:
-        for layer in (s.metal_layer, s.diffusion_layer, s.nwell_layer):
-            if layer is not None and layer.contact_above is not None:
-                found.append(layer.contact_above)
-    return found
+# The layers the gf180mcu/lvs/rules.py MOS templates name as their terminals' contact_landing_layer
+LVS_CONTACT_LANDING_LAYERS = {"Nplus", "Pplus", "Poly2"}
 
 
-def test_round_trip() -> None:
-    assert isinstance(CFG, Techfile)
-    assert Techfile.model_validate_json(CFG.to_json()) == CFG
+def test_default_rules_is_technology() -> None:
+    assert isinstance(CFG, gfschema.Technology)
+
+
+def test_round_trip(tmp_path) -> None:
+    path = tmp_path / "gf180mcu_pex.json"
+    gfpex.techfile_save_json(CFG, path)
+    assert gfpex.techfile_load_json(path) == CFG
 
 
 def test_names_resolve() -> None:
     layers = {layer.name for layer in CFG.layers}
-    contacts = _contacts()
+    contacts = gfpex.techfile_get_stack_contacts(CFG)
     stack_names = {
-        s.name
-        for s in CFG.process_stack.layers
-        if s.metal_layer or s.diffusion_layer or s.nwell_layer
+        stack_layer.name
+        for stack_layer in CFG.process_stack.layers
+        if stack_layer.WhichOneof("parameters")
+        in ("metal_layer", "diffusion_layer", "nwell_layer")
     }
     assert stack_names <= layers
-    for c in contacts:
-        assert {c.layer_below, c.metal_above} <= layers, c.name
+    for contact in contacts:
+        assert {contact.layer_below, contact.metal_above} <= layers, contact.name
 
     # Contacts are named after their computed layers (m1_nsd_con, ...) and vias keep their KPEX names (Via1_con, ...), so contact and via
     # resistances may refer to a stack contact instead of a LayerInfo.
-    known = layers | {c.name for c in contacts}
-    r = CFG.process_parasitics.resistance
-    cap = CFG.process_parasitics.capacitance
+    known = layers | {contact.name for contact in contacts}
+    resistance = CFG.process_parasitics.resistance
+    capacitance = CFG.process_parasitics.capacitance
     used = (
-        {x.layer_name for x in r.layers}
+        {row.layer_name for row in resistance.layers}
         | {
-            n
-            for x in r.contacts
-            for n in (x.contact_name, x.device_layer_name, x.layer_above)
+            name
+            for row in resistance.contacts
+            for name in (row.contact_name, row.device_layer_name, row.layer_above)
         }
-        | {x.via_name for x in r.vias}
-        | {x.layer_name for x in cap.substrates}
-        | {n for x in cap.overlaps for n in (x.top_layer_name, x.bottom_layer_name)}
-        | {x.layer_name for x in cap.sidewalls}
-        | {n for x in cap.sideoverlaps for n in (x.in_layer_name, x.out_layer_name)}
+        | {row.via_name for row in resistance.vias}
+        | {row.layer_name for row in capacitance.substrates}
+        | {
+            name
+            for row in capacitance.overlaps
+            for name in (row.top_layer_name, row.bottom_layer_name)
+        }
+        | {row.layer_name for row in capacitance.sidewalls}
+        | {
+            name
+            for row in capacitance.sideoverlaps
+            for name in (row.in_layer_name, row.out_layer_name)
+        }
     )
     assert used - known == KNOWN_UNRESOLVED
 
@@ -70,23 +75,39 @@ def test_names_resolve() -> None:
 def test_gds_pairs_match_layer_map() -> None:
     for layer in CFG.layers:
         expected = getattr(LAYER, layer.name.lower())
-        pair = layer.drw_gds_pair
+        pair = layer.drawing_gds_pair
         assert (pair.layer, pair.datatype) == tuple(expected), layer.name
-        if layer.label_gds_pair is not None:
+        if layer.HasField("label_gds_pair"):
             label = getattr(LAYER, f"{layer.name.lower()}_label")
             pair = layer.label_gds_pair
             assert (pair.layer, pair.datatype) == tuple(label), layer.name
 
 
 def test_metal_z_increases() -> None:
-    metals = [s.metal_layer for s in CFG.process_stack.layers if s.metal_layer]
+    metals = [
+        stack_layer.metal_layer
+        for stack_layer in CFG.process_stack.layers
+        if stack_layer.HasField("metal_layer")
+    ]
     assert len(metals) > 1
     for below, above in pairwise(metals):
-        assert above.z_bottom >= below.z_top
+        assert above.z >= below.z + below.thickness
 
 
 def test_z_lookup_covers_contacts() -> None:
-    z = CFG.build_layer_z_lookup()
-    contacts = _contacts()
+    z_lookup = gfpex.techfile_build_layer_z_lookup(CFG)
+    contacts = gfpex.techfile_get_stack_contacts(CFG)
     assert contacts
-    assert all(c.name in z for c in contacts)
+    assert all(contact.name in z_lookup for contact in contacts)
+
+
+def test_contacts_price_the_lvs_landing_layers() -> None:
+    """gfpex prices a contact with no device layer below it by its LVS terminal's contact_landing_layer, and reaches a
+    stack contact (m1_nsd_con) through the drawing layer of its computed layer (Contact)."""
+    cache = gfpex.technology_build_extraction_cache(CFG)
+    assert LVS_CONTACT_LANDING_LAYERS <= set(cache.contact_resistance_by_device_layer)
+    for landing_layer in LVS_CONTACT_LANDING_LAYERS:
+        contacts_above = cache.bottom_up_connectivity[landing_layer]
+        assert {
+            cache.drawing_layer_by_computed_layer[name] for name in contacts_above
+        } == {"Contact"}
