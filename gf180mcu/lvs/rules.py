@@ -33,9 +33,11 @@ from gflvs import (
     LVS_EQUIVALENT_TERMINALS_PROPERTY,
     ElectricalConnectivityPolicies,
     ElectricalDeviceExtractionConfig,
+    LayerPurpose,
     LvsConfig,
     LvsRunMode,
     NetlistTracerConfig,
+    PdkLayer,
     passthrough_template_from_name,
 )
 from gflvs.geometry import geometry_computed_layer_leaf_layers
@@ -220,7 +222,7 @@ MARKER_LAYERS: frozenset[LayerKey] = frozenset(
         LAYER.v5_xtor,
         *(getattr(LAYER, f"metal{i}_res") for i in range(1, 7)),
     )
-)  # add_electrical_pins draws no pin geometry, so no pin layers here
+)
 NO_MARKER_TEMPLATES: frozenset[str] = frozenset(
     {
         "nfet",  # 3.3 V MOS has no recognition layer (dualgate/nat only mark 6 V/native); gated on poly2&comp
@@ -263,6 +265,15 @@ LAYER_CONNECTIVITY: dict[LayerKey, list[LayerKey]] = connectivity(
         (LAYER.metal5, LAYER.via5, LAYER.metaltop),
         # fusetop–via2–metal3 (deck MIM-A) not traced: fusetop is a cap plate; the MIM top terminal binds on metal3
     ]
+)
+
+# A metal*_pin (n, 2) box in the top cell, named by a text on any datatype of layer n (metal*_label (n, 10)), is a
+# pin on the traced metal (n, 0). Pin layers are logical, never traced.
+# TODO(gflvs#216): the foundry cells (tests/lvs_data/ref_sc_INV_X1_7T5P0.gds, rm1.gds) label metal1_label (34, 10)
+# on the metal with no metal1_pin box; gflvs reads only pins with a pin polygon, so those labels are not pins.
+PIN_LAYERS: tuple[PdkLayer, ...] = tuple(
+    PdkLayer(*key(getattr(LAYER, f"{metal}_pin")), LayerPurpose.PIN)
+    for metal in ("metal1", "metal2", "metal3", "metal4", "metal5", "metaltop")
 )
 
 
@@ -658,6 +669,7 @@ def build_lvs_config() -> LvsConfig:
             if ENABLE_ELECTRICAL_TRACING
             else frozenset(),
             layer_connectivity=LAYER_CONNECTIVITY,
+            pin_layers=PIN_LAYERS if ENABLE_ELECTRICAL_TRACING else (),
         ),
         electrical_device_extraction_config=ElectricalDeviceExtractionConfig(
             galvanic_drawing_layers=extraction_layers,

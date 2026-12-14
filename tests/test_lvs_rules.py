@@ -91,11 +91,13 @@ def test_flags_toggle(monkeypatch: pytest.MonkeyPatch) -> None:
     default = rules.build_lvs_config()
     names = [t.device_name for t in rules.DEVICE_TEMPLATES]
     assert default.electrical_connectivity_policies.galvanic_layers
+    assert default.electrical_connectivity_policies.pin_layers == rules.PIN_LAYERS
     assert default.run_mode == gflvs.LvsRunMode.LVS_RUN_MODE_HIERARCHICAL
 
     with monkeypatch.context() as m:
         m.setattr(rules, "ENABLE_ELECTRICAL_TRACING", False)
         assert not rules.build_lvs_config().electrical_connectivity_policies.galvanic_layers
+        assert not rules.build_lvs_config().electrical_connectivity_policies.pin_layers
 
     def device_names(config: Any) -> list[str]:
         """The config's device (non-passthrough) template names."""
@@ -331,6 +333,36 @@ def test_inv_gate_not_shorted_to_rails() -> None:
     others = {net for (_, term), net in net_of.items() if term != "Gate"}
     assert len(gates) == 1  # both gates on the input net
     assert not gates & others
+
+
+def test_metal2_pin_lands_on_the_metal_net() -> None:
+    """A labelled metal2_pin box names the metal1-via1-metal2 net it sits on; the net holds no pin geometry."""
+    top = gdstk.Cell("top")
+    top.add(
+        gdstk.rectangle((0, 0), (4, 1), *rules.key(LAYER.metal1)),
+        gdstk.rectangle((3, 0), (4, 1), *rules.key(LAYER.via1)),
+        gdstk.rectangle((3, 0), (8, 1), *rules.key(LAYER.metal2)),
+        gdstk.rectangle((6, 0), (7, 1), *rules.key(LAYER.metal2_pin)),
+        gdstk.Label(
+            "A",
+            (6.5, 0.5),
+            layer=LAYER.metal2_label.layer,
+            texttype=LAYER.metal2_label.datatype,
+        ),
+    )
+    library = gdstk.Library()
+    library.add(top)
+    _, layout_to_netlist, report = gflvs.layout_to_netlist(
+        library, replace(rules.DEFAULT_LVS_CONFIG, topcell="top")
+    )
+    assert report.summary.ok, [item.comment for item in report.items]
+    (pin,) = layout_to_netlist.devices[0].terminals
+    (net,) = layout_to_netlist.nets
+    assert pin.name == "A" and pin.parent_net.net_name == net.name
+    assert {
+        (shape.polygon.layer.layer, shape.polygon.layer.datatype)
+        for shape in net.connected_shapes
+    } == {rules.key(LAYER.metal1), rules.key(LAYER.via1), rules.key(LAYER.metal2)}
 
 
 def _add_rectangle(
