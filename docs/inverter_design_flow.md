@@ -15,7 +15,7 @@ parasitic extraction and post-layout simulation.
 
 To run it: `uv sync --extra tutorial`, ngspice on the PATH, and a checkout of
 [doplaydo/drctesting](https://github.com/doplaydo/drctesting) for DRC (set `DRCTESTING_PROJECT`).
-The code on this page is `notebooks/inverter_design_tutorial.ipynb`, with its outputs as committed.
+The code on this page is `notebooks/inverter_design_tutorial.ipynb`; the outputs shown come from one run of it.
 
 ## 1. Process setup
 
@@ -224,7 +224,7 @@ print(spice_deck(schematic, "ac", trip_point_v=1.5))
     XN1 out in gnd gnd nfet w=0.56 l=0.28
     XP1 out in vdd vdd pfet w=1.12 l=0.28
     .ends inverter
-    .lib 'gf180mcu/models/ngspice/fets.lib' typical
+    .lib '~/Documents/GF_PDK/worktrees/gf180mcu-signoff-engines/gf180mcu/models/ngspice/fets.lib' typical
     .subckt nfet d g s b w=1 l=1
     M0 d g s b nmos_3p3 w={w*1e-6} l={l*1e-6}
     .ends nfet
@@ -414,6 +414,11 @@ CELL_HALF_WIDTH = 1.2
 NWELL_ENCLOSURE_OF_PCOMP = 0.43  # DF.4c
 
 
+PIN_HALF_SIZE = (
+    0.1  # the 0.2 um pin squares sit inside the metal-1 under each label
+)
+
+
 def rectangle(
     component: gf.Component,
     x0: float,
@@ -532,7 +537,7 @@ def inverter_layout() -> gf.Component:
         "metal1",
     )
 
-    # pins: label + port on metal1 for each terminal
+    # pins: a metal1_pin square holding a metal-1 label, and a port, for each terminal
     pins = {
         "vdd": (0, vdd_y),
         "gnd": (0, gnd_y),
@@ -540,6 +545,14 @@ def inverter_layout() -> gf.Component:
         "out": (drain_x, pmos_bottom - 0.5),
     }
     for name, (x, y) in pins.items():
+        rectangle(
+            component,
+            x - PIN_HALF_SIZE,
+            y - PIN_HALF_SIZE,
+            x + PIN_HALF_SIZE,
+            y + PIN_HALF_SIZE,
+            "metal1_pin",
+        )
         component.add_label(name, position=(x, y), layer=layer["metal1_label"])
         component.add_port(
             name,
@@ -729,30 +742,16 @@ An NMOS sits outside the n-well (N+ drain and source, P+ bulk tap), a PMOS insid
 a "reach" region around the gate ties the tap, which sits under the rail, to its transistor.
 Drain and source are interchangeable, so the mirrored transistors still match.
 
-gflvs 0.3 builds the circuit's top-level pins from `NetlistTracerConfig.pin_layers`, not from the component's ports, so we declare them here: each metal-1 shape that holds a metal-1 label is a pin named by that label.
+gflvs builds the circuit's top-level pins from the rules' pin layers, not from the component's ports:
+each metal pin shape (`metal1_pin` here) in the top cell that holds a label on the same layer number (`metal1_label`) is a pin
+named by that label, sitting on the metal under it. A schematic port with no such pin is an `LVS/missing_pin` error.
 
 
 ```python
-from dataclasses import replace
-
 import gflvs
 import gfschema
 from gf180mcu.lvs.rules import DEFAULT_LVS_CONFIG
 from gflvs.gflvs_schema import LvsErrorSeverity, ReportDatabase
-
-# the pins are the metal-1 shapes named by a metal-1 label in the top cell
-PIN_LAYERS = (
-    gflvs.PinLayerDeclaration(
-        pin_layer=tuple(layer["metal1"]),
-        label_layer=tuple(layer["metal1_label"]),
-    ),
-)
-LVS_CONFIG = replace(
-    DEFAULT_LVS_CONFIG,
-    netlist_tracer_config=replace(
-        DEFAULT_LVS_CONFIG.netlist_tracer_config, pin_layers=PIN_LAYERS
-    ),
-)
 
 
 def lvs_errors(report: ReportDatabase) -> pd.DataFrame:
@@ -773,7 +772,7 @@ def run_inverter_lvs(
     reference: oxymorph.Circuit, layout_component: gf.Component
 ) -> tuple[bool, oxymorph.Circuit, gfschema.LayoutToNetlist, ReportDatabase]:
     library = gflvs.layout_component_to_gdstk_library(layout_component, BUILD)
-    return gflvs.run_lvs(reference, library, LVS_CONFIG)
+    return gflvs.run_lvs(reference, library, DEFAULT_LVS_CONFIG)
 
 
 lvs_clean, extracted_netlist, layout_to_netlist, lvs_report = run_inverter_lvs(
@@ -942,13 +941,66 @@ assert not shorted_clean and not wrong_size_clean
 gfpex computes the resistance of every wire and contact and the capacitance of every net, to the substrate and
 between nets, from the PDK's process stack (`DEFAULT_PEX_RULES_CONFIG`).
 It reads the record gflvs wrote as is: LVS's cross-reference names everything after the schematic,
-and the pins are the ones LVS read from the layout's labels.
+and the pins are the metal1_pin shapes LVS read from the layout's labels.
+
+gfpex does not read the pin layers yet ([gf-pex#140](https://github.com/doplaydo/gf-pex/issues/140)): it would drop those pins.
+A pin layer only marks where a port sits on its metal and has no resistance of its own, so `pins_on_their_metal`
+hands gfpex the same record with each pin shape on its metal.
 
 
 
 ```python
 import gfpex
 from gf180mcu.pex.rules import DEFAULT_PEX_RULES_CONFIG
+
+
+# TODO(gf-pex#140): gfpex 0.5.0 never reads LayerInfo.pin_gds_pair, so it drops pins drawn on a pin layer.
+# A pin layer only marks where a port sits on its metal and has no resistance of its own, so until gfpex
+# reads it, the record PEX reads carries each pin shape on its metal and leaves the pin squares out of the
+# nets (the metal under them already covers them).
+def pins_on_their_metal(layout_to_netlist, technology):
+    """A copy of `layout_to_netlist` with every pin-layer shape moved to its drawing layer."""
+    drawing_layer_of_pin_layer = {
+        (
+            layer.pin_gds_pair.layer,
+            layer.pin_gds_pair.datatype,
+        ): layer.drawing_gds_pair
+        for layer in technology.layers
+        if layer.HasField("pin_gds_pair")
+    }
+
+    def is_on_pin_layer(shape) -> bool:
+        return (
+            shape.HasField("polygon")
+            and (
+                shape.polygon.layer.layer,
+                shape.polygon.layer.datatype,
+            )
+            in drawing_layer_of_pin_layer
+        )
+
+    record = type(layout_to_netlist)()
+    record.CopyFrom(layout_to_netlist)
+    for device in record.devices:
+        for terminal in device.terminals:
+            for shape in terminal.shapes:
+                if is_on_pin_layer(shape):
+                    pin_layer = (
+                        shape.polygon.layer.layer,
+                        shape.polygon.layer.datatype,
+                    )
+                    shape.polygon.layer.CopyFrom(
+                        drawing_layer_of_pin_layer[pin_layer]
+                    )
+    for net in record.nets:
+        shapes_off_pin_layers = [
+            shape
+            for shape in net.connected_shapes
+            if not is_on_pin_layer(shape)
+        ]
+        del net.connected_shapes[:]
+        net.connected_shapes.extend(shapes_off_pin_layers)
+    return record
 ```
 
 Extraction, then back-annotation: every transistor terminal becomes a node of the extracted RC network,
@@ -959,7 +1011,7 @@ and the result is a SPICE subcircuit with the same pins as the schematic.
 signoff["PEX done"] = False  # until the extraction below succeeds
 extracted_inverter, pex_report = gfpex.ParasiticExtractor().extract(
     schematic,
-    layout_to_netlist,
+    pins_on_their_metal(layout_to_netlist, DEFAULT_PEX_RULES_CONFIG),
     DEFAULT_PEX_RULES_CONFIG,
     gfpex.PexConfig(mode=gfpex.PexExtractionMode.R_C_CC),
 )
@@ -986,17 +1038,37 @@ display(
     .subckt inverter in out vdd gnd
     XN1 N1/drain N1/gate N1/source N1/bulk nfet w=0.56 l=0.28
     XP1 P1/drain N1/gate P1/source P1/bulk pfet w=1.12 l=0.28
-    Rgnd_0 gnd N1/bulk 1.3071
-    Rgnd_1 gnd N1/source 6.33576
-    Rin_0 in N1/gate 5.91755
-    Rout_0 out N1/drain 6.31413
-    Rout_1 out P1/drain 2.61663
-    Rvdd_0 vdd P1/bulk 1.58343
-    Rvdd_1 vdd P1/source 2.61018
-    C0 gnd 0 1.4219e-16
+    Rgnd_0 gnd N1/bulk 1.33492
+    Rgnd_1 gnd N1/source 6.69439
+    Rgnd_2 N1/bulk N1/source 337.677
+    Rin_0 in N1/gate 6.00527
+    Rout_0 out N1/drain 6.45294
+    Rout_1 out P1/drain 2.79138
+    Rout_2 N1/drain P1/drain 12056.4
+    Rvdd_0 vdd P1/bulk 1.59601
     ...
     gfpex warnings:
-      2 pins on 1 net(s) cover less than 25 % of the tiles they short, so the resistance next to them may read low (issue #134); the smallest: 'N1/gate' of net 'in' (17.8 %), 'P1/gate' of net 'in' (17.8 %). Tiles follow the narrowest metal, not the pins on them, so no setting refines them yet; treat these nets' resistances as lower bounds
+      4 pins on 3 net(s) cover less than 25 % of the tiles they short, so the resistance next to them may read low (issue #134); the smallest: 'vdd' of net 'vdd' (12.5 %), 'N1/gate' of net 'in' (17.8 %), 'P1/gate' of net 'in' (17.8 %). Tiles follow the narrowest metal, not the pins on them, so no setting refines them yet; treat these nets' resistances as lower bounds
+
+
+    ~/Documents/GF_PDK/worktrees/gf180mcu-signoff-engines/.venv/lib/python3.12/site-packages/gfpex/pex.py:857: ChainedAssignmentError: A value is being set on a copy of a DataFrame or Series through chained assignment.
+    Such chained assignment never works to update the original DataFrame or Series, because the intermediate object on which we are setting values always behaves as a copy (due to Copy-on-Write).
+
+    Try using '.loc[row_indexer, col_indexer] = value' instead, to perform the assignment in a single step.
+
+    See the documentation for a more detailed explanation: https://pandas.pydata.org/pandas-docs/stable/user_guide/copy_on_write.html#chained-assignment
+    ~/Documents/GF_PDK/worktrees/gf180mcu-signoff-engines/.venv/lib/python3.12/site-packages/gfpex/pex.py:858: ChainedAssignmentError: A value is being set on a copy of a DataFrame or Series through chained assignment.
+    Such chained assignment never works to update the original DataFrame or Series, because the intermediate object on which we are setting values always behaves as a copy (due to Copy-on-Write).
+
+    Try using '.loc[row_indexer, col_indexer] = value' instead, to perform the assignment in a single step.
+
+    See the documentation for a more detailed explanation: https://pandas.pydata.org/pandas-docs/stable/user_guide/copy_on_write.html#chained-assignment
+    ~/Documents/GF_PDK/worktrees/gf180mcu-signoff-engines/.venv/lib/python3.12/site-packages/gfpex/profiling.py:118: ChainedAssignmentError: A value is being set on a copy of a DataFrame or Series through chained assignment.
+    Such chained assignment never works to update the original DataFrame or Series, because the intermediate object on which we are setting values always behaves as a copy (due to Copy-on-Write).
+
+    Try using '.loc[row_indexer, col_indexer] = value' instead, to perform the assignment in a single step.
+
+    See the documentation for a more detailed explanation: https://pandas.pydata.org/pandas-docs/stable/user_guide/copy_on_write.html#chained-assignment
 
 
 
@@ -1030,70 +1102,70 @@ display(
       <td>gnd</td>
       <td>gnd</td>
       <td>N1/bulk</td>
-      <td>1.31</td>
+      <td>1.33</td>
     </tr>
     <tr>
       <th>1</th>
       <td>gnd</td>
       <td>gnd</td>
       <td>N1/source</td>
-      <td>6.34</td>
+      <td>6.56</td>
     </tr>
     <tr>
       <th>2</th>
       <td>gnd</td>
       <td>N1/bulk</td>
       <td>N1/source</td>
-      <td>7.64</td>
+      <td>7.84</td>
     </tr>
     <tr>
       <th>3</th>
       <td>in</td>
       <td>in</td>
       <td>N1/gate</td>
-      <td>5.92</td>
+      <td>6.01</td>
     </tr>
     <tr>
       <th>4</th>
       <td>out</td>
       <td>out</td>
       <td>N1/drain</td>
-      <td>6.31</td>
+      <td>6.45</td>
     </tr>
     <tr>
       <th>5</th>
       <td>out</td>
       <td>out</td>
       <td>P1/drain</td>
-      <td>2.62</td>
+      <td>2.79</td>
     </tr>
     <tr>
       <th>6</th>
       <td>out</td>
       <td>N1/drain</td>
       <td>P1/drain</td>
-      <td>8.93</td>
+      <td>9.24</td>
     </tr>
     <tr>
       <th>7</th>
       <td>vdd</td>
       <td>vdd</td>
       <td>P1/bulk</td>
-      <td>1.58</td>
+      <td>1.59</td>
     </tr>
     <tr>
       <th>8</th>
       <td>vdd</td>
       <td>vdd</td>
       <td>P1/source</td>
-      <td>2.61</td>
+      <td>2.83</td>
     </tr>
     <tr>
       <th>9</th>
       <td>vdd</td>
       <td>P1/bulk</td>
       <td>P1/source</td>
-      <td>4.19</td>
+      <td>4.41</td>
     </tr>
   </tbody>
 </table>
@@ -1217,20 +1289,20 @@ comparison.round(3)
     <tr>
       <th>bandwidth_mhz</th>
       <td>166.466</td>
-      <td>161.123</td>
-      <td>-3.210</td>
+      <td>161.116</td>
+      <td>-3.214</td>
     </tr>
     <tr>
       <th>fall_delay_ps</th>
       <td>88.496</td>
-      <td>91.219</td>
-      <td>3.077</td>
+      <td>91.224</td>
+      <td>3.083</td>
     </tr>
     <tr>
       <th>rise_delay_ps</th>
       <td>99.649</td>
-      <td>102.537</td>
-      <td>2.898</td>
+      <td>102.544</td>
+      <td>2.905</td>
     </tr>
   </tbody>
 </table>

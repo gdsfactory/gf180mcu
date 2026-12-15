@@ -81,6 +81,21 @@ def test_gds_pairs_match_layer_map() -> None:
             assert (pair.layer, pair.datatype) == tuple(label), layer.name
 
 
+def test_every_metal_declares_its_pin_and_label_layers() -> None:
+    """LVS pins sit on the metals' pin layers; gfpex maps them back to their metal through pin_gds_pair."""
+    metals = [layer for layer in CFG.layers if layer.name.startswith("Metal")]
+    assert len(metals) == 6
+    for layer in metals:
+        pin = getattr(LAYER, f"{layer.name.lower()}_pin")
+        label = getattr(LAYER, f"{layer.name.lower()}_label")
+        assert (layer.pin_gds_pair.layer, layer.pin_gds_pair.datatype) == tuple(pin), (
+            layer.name
+        )
+        assert (layer.label_gds_pair.layer, layer.label_gds_pair.datatype) == tuple(
+            label
+        ), layer.name
+
+
 def test_metal_z_increases() -> None:
     metals = [
         stack_layer.metal_layer

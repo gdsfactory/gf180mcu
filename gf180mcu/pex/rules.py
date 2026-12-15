@@ -126,6 +126,7 @@ def _build_layers(tech: Technology) -> None:
             purpose=METAL,
             name="Metal1",
             drawing_gds_pair=LayerGds(layer=34, datatype=0),
+            pin_gds_pair=LayerGds(layer=34, datatype=2),
             label_gds_pair=LayerGds(layer=34, datatype=10),
             description="Metal 1 interconnect",
         )
@@ -143,6 +144,7 @@ def _build_layers(tech: Technology) -> None:
             purpose=METAL,
             name="Metal2",
             drawing_gds_pair=LayerGds(layer=36, datatype=0),
+            pin_gds_pair=LayerGds(layer=36, datatype=2),
             label_gds_pair=LayerGds(layer=36, datatype=10),
             description="Metal 2 interconnect",
         )
@@ -160,6 +162,7 @@ def _build_layers(tech: Technology) -> None:
             purpose=METAL,
             name="Metal3",
             drawing_gds_pair=LayerGds(layer=42, datatype=0),
+            pin_gds_pair=LayerGds(layer=42, datatype=2),
             label_gds_pair=LayerGds(layer=42, datatype=10),
             description="Metal 3 interconnect",
         )
@@ -177,6 +180,7 @@ def _build_layers(tech: Technology) -> None:
             purpose=METAL,
             name="Metal4",
             drawing_gds_pair=LayerGds(layer=46, datatype=0),
+            pin_gds_pair=LayerGds(layer=46, datatype=2),
             label_gds_pair=LayerGds(layer=46, datatype=10),
             description="Metal 4 interconnect",
         )
@@ -202,6 +206,7 @@ def _build_layers(tech: Technology) -> None:
             purpose=METAL,
             name="Metal5",
             drawing_gds_pair=LayerGds(layer=81, datatype=0),
+            pin_gds_pair=LayerGds(layer=81, datatype=2),
             label_gds_pair=LayerGds(layer=81, datatype=10),
             description="Metal 5 interconnect",
         )
@@ -219,6 +224,7 @@ def _build_layers(tech: Technology) -> None:
             purpose=METAL,
             name="MetalTop",
             drawing_gds_pair=LayerGds(layer=53, datatype=0),
+            pin_gds_pair=LayerGds(layer=53, datatype=2),
             label_gds_pair=LayerGds(layer=53, datatype=10),
             description="Top metal interconnect",
         )
