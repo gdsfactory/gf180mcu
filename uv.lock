@@ -22,7 +22,6 @@ gflvs = false
 gfpex = false
 gfschema = false
 oxymorph = false
-ray = "2026-12-05T12:00:00Z"
 
 [manifest]
 overrides = [
@@ -1305,6 +1304,10 @@ version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "gdsfactory" },
+    { name = "gflvs" },
+    { name = "gfpex" },
+    { name = "gfschema" },
+    { name = "oxymorph" },
 ]
 
 [package.optional-dependencies]
@@ -1318,28 +1321,15 @@ docs = [
     { name = "rich" },
     { name = "zensical" },
 ]
-lvs = [
-    { name = "gflvs" },
-    { name = "gfschema" },
-    { name = "oxymorph" },
-]
-pex = [
-    { name = "gfpex" },
-    { name = "gfschema" },
-]
 tests = [
     { name = "pytest" },
     { name = "pytest-cov" },
 ]
 tutorial = [
     { name = "fabcheck" },
-    { name = "gflvs" },
-    { name = "gfpex" },
-    { name = "gfschema" },
     { name = "jupyter" },
     { name = "matplotlib" },
     { name = "nbconvert", extra = ["webpdf"] },
-    { name = "oxymorph" },
     { name = "pandas" },
     { name = "vacask-bin" },
 ]
@@ -1359,11 +1349,9 @@ dev = [
 requires-dist = [
     { name = "fabcheck", marker = "extra == 'tutorial'" },
     { name = "gdsfactory", specifier = ">=9.45,<=9.51" },
-    { name = "gf180mcu", extras = ["lvs", "pex"], marker = "extra == 'tutorial'", editable = "." },
-    { name = "gflvs", marker = "extra == 'lvs'", specifier = ">=0.3.2", index = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" },
-    { name = "gfpex", marker = "extra == 'pex'", specifier = ">=0.4.1", index = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" },
-    { name = "gfschema", marker = "extra == 'lvs'", specifier = ">=0.2.0", index = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" },
-    { name = "gfschema", marker = "extra == 'pex'", specifier = ">=0.2.0", index = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" },
+    { name = "gflvs", specifier = ">=0.4.1" },
+    { name = "gfpex", specifier = ">=0.5.0" },
+    { name = "gfschema", specifier = ">=0.2.0" },
     { name = "jupyter", marker = "extra == 'docs'" },
     { name = "jupyter", marker = "extra == 'tutorial'" },
     { name = "kwasm", marker = "extra == 'docs'", specifier = "==0.3.3" },
@@ -1373,15 +1361,15 @@ requires-dist = [
     { name = "mkdocstrings", extras = ["python"], marker = "extra == 'docs'", specifier = ">=0.27.0" },
     { name = "nbconvert", marker = "extra == 'docs'" },
     { name = "nbconvert", extras = ["webpdf"], marker = "extra == 'tutorial'" },
-    { name = "oxymorph", marker = "extra == 'lvs'", specifier = ">=0.1.0", index = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" },
+    { name = "oxymorph" },
     { name = "pandas", marker = "extra == 'tutorial'" },
     { name = "pytest", marker = "extra == 'tests'" },
     { name = "pytest-cov", marker = "extra == 'tests'" },
     { name = "rich", marker = "extra == 'docs'" },
     { name = "vacask-bin", marker = "extra == 'tutorial'" },
-    { name = "zensical", marker = "extra == 'docs'", specifier = ">=0.0.40,<0.1.0" },
+    { name = "zensical", marker = "extra == 'docs'", specifier = ">=0.0.40,<0.2.0" },
 ]
-provides-extras = ["docs", "lvs", "pex", "tests", "tutorial"]
+provides-extras = ["docs", "tests", "tutorial"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1396,8 +1384,8 @@ dev = [
 
 [[package]]
 name = "gflvs"
-version = "0.3.2"
-source = { registry = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" }
+version = "0.4.1"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gdstk" },
     { name = "gfschema" },
@@ -1410,15 +1398,25 @@ dependencies = [
     { name = "shapely" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gflvs/0.3.2/gflvs-0.3.2.tar.gz", hash = "sha256:5370179a4b2bd6ff9354f45740e3ee56f84e441141389d566ce9a6ab18a6928f" }
 wheels = [
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gflvs/0.3.2/gflvs-0.3.2-py3-none-any.whl", hash = "sha256:711fe1c47c7719bb7dde3629730bcd9cca818a04152119e9bcc10ddbe04f019d" },
+    { url = "https://files.pythonhosted.org/packages/f6/9b/c59fe887b05c94d7e59783449c5bc9eb0d69781e0088ba58e2c6cd414521/gflvs-0.4.1-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:ebad8818f1b074618fe99957336f42c5f6a567789be82446e3635fe57034811c", size = 1740602, upload-time = "2026-12-15T17:35:30.68Z" },
+    { url = "https://files.pythonhosted.org/packages/48/08/dd1232cf4d24351cdac8bbfa0bb2e44a81e56dddb6b97ed9a393b416e70a/gflvs-0.4.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:182975db95d2e9eb625b70b1b40643a1e21c6e4623815fe74c2732c54a1d216e", size = 1598231, upload-time = "2026-12-15T17:35:31.953Z" },
+    { url = "https://files.pythonhosted.org/packages/fb/e3/e8ca6a184c99e05d8fd899b18a19c6b60c7c9facbe0facc289024f5e3c87/gflvs-0.4.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9ce625c09351ae9ca75749daff28cb191b3c0ba2ac59370030fbf36ddb737ae4", size = 3208831, upload-time = "2026-12-15T17:35:33.283Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/53/149025d71e6769580ee106f52da9898f93c2decfccd549331dd1a0ac241b/gflvs-0.4.1-cp312-cp312-win_amd64.whl", hash = "sha256:778c0dc00a226f85ecdfab6ffbea0aa18708c1e9ea7f427e2dab1ad4502ab0ca", size = 1521562, upload-time = "2026-12-15T17:35:34.628Z" },
+    { url = "https://files.pythonhosted.org/packages/63/4a/131dcccf21ef0c92dd6bcca2e0195280b08e91b7ba5383c372ad63c5b28a/gflvs-0.4.1-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:c0d8d9350a151f9857e28c4c0290fd03219f82e9decbec13aaf82976812baeed", size = 1730435, upload-time = "2026-12-15T17:35:36.217Z" },
+    { url = "https://files.pythonhosted.org/packages/74/18/5e78f9855c1aaea44e06f25c7c57455be01315bd867d31a4f17fd25e72d8/gflvs-0.4.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:480e15ee8d25c08d4e595891a2b0d2ddd6eec42e528de705050d5a15df492749", size = 1578910, upload-time = "2026-12-15T17:35:37.483Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/8f/a9aa706187d3a21c35dae072fddad06304ad02723f99c74daa07d709290a/gflvs-0.4.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:b7fbabc075a21575369d50bf5db0e768a40d322a409d00901da026f277f041ea", size = 3282744, upload-time = "2026-12-15T17:35:38.794Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/7a/72283a4b11303c5832af80459c82fe45f5b84cd40b68b5fe3bb44e2ef1a2/gflvs-0.4.1-cp313-cp313-win_amd64.whl", hash = "sha256:a64163dfc8353cd08b30b215d4c48274b345b6df16fa1eec274bf8d9308019e9", size = 1503371, upload-time = "2026-12-15T17:35:40.286Z" },
+    { url = "https://files.pythonhosted.org/packages/42/cd/d53d710edb70825703c95cd9a1a62e604f850ff233faad1e1220dd9bf9f0/gflvs-0.4.1-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:993b170852427e7060922166e4f332313bc0fab74d208df89e6a9207d3fbdf50", size = 1757098, upload-time = "2026-12-15T17:35:42.032Z" },
+    { url = "https://files.pythonhosted.org/packages/13/0a/a7dbfc843307f745ba7abb414544a6c7f65ef65676edad352118b55c1a56/gflvs-0.4.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:865e26f6f964c46f5312a23f5c3c6b730f6aaef97a51df3099ae993672b8cf82", size = 1612059, upload-time = "2026-12-15T17:35:43.325Z" },
+    { url = "https://files.pythonhosted.org/packages/5d/b3/9006f110a776d53e9b50b1f540d2d4899f518961d69f08bb065b3d1638b3/gflvs-0.4.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:076d48e1c4660fcee5dc276434cd925faad4624852ebe9a1a91be1729453556e", size = 3339936, upload-time = "2026-12-15T17:35:44.736Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/46/6e62ca6ece9d48f6512b547ca2cb73f7c1d71e012f399c767379240da75c/gflvs-0.4.1-cp314-cp314-win_amd64.whl", hash = "sha256:d861041a330e745ea71b35325e66d33aadb1f2378a53670dff3d5a121813f109", size = 1585897, upload-time = "2026-12-15T17:35:46.093Z" },
 ]
 
 [[package]]
 name = "gfpex"
-version = "0.4.1"
-source = { registry = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" }
+version = "0.5.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gfschema" },
     { name = "networkx" },
@@ -1433,37 +1431,33 @@ dependencies = [
     { name = "shapely" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1.tar.gz", hash = "sha256:27f9e63f2a54eb6121cdd0ef59fb5fab9db747df0583b66853151cc573865086" }
 wheels = [
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:aeae36c2d83eba7fb7713bb4be4f9be61c441cd4fe7dcdeed0fc36f591394925" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:1794e7723f03e94761a86d2904597dded532c6723b5046c89406dd45961773af" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:77e7b91ef7dd927ebabcc2ea81cc1b8d130d20325f4c6fa5180e5a9f69995c04" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:aff17e155943e531e4c3adaea71e8bf9237c5b5f2f1fe92abc4bccef55ae6404" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp312-cp312-win_amd64.whl", hash = "sha256:f8bca92742acccd080d770f66e52d1a3192c1fdda4ae3baf41f2f78bac0ebb09" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:bedf2b853c0b6e2f849bf8db5de8b2c024097641fc8a738eeb97e0971cf6c45d" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:d12c609eafb5c899e11f663c283ad9a65983637523ab803d8095625c36181e7e" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:9b8b7f4d74b3cf1651348d3833f4092b2070f7ddd0f4595403186fe8a4132438" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:395f02377ca454ef3ad640de3eb76c9ee171a09fb27ad74c937d78fe3106570b" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp313-cp313-win_amd64.whl", hash = "sha256:8f1b1879a9da7eeaf9f30f517983a387ad5af8cff15cc486cc3f37747bfc21ca" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:0009f0c2edcd7cc85331c9460f89feb3493a1b485a498805ee0772fcccca7a19" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:4e42d692d5d6e4048364387c5dff9656c277dad02970dde879d68f6a40a0b5a1" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:a88e39dfb1183dba53bf74db79b55ec41189d19d6e9b5f5414a63546bc20ca48" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:7fe22c3b6a2950cfd3dd87bbd4a895b223ddedbf489d91154cb8ce3878dc194e" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp314-cp314-win_amd64.whl", hash = "sha256:ef60c3033d59ec5a8b22a6feb8afa28f0cd96f5ba2614b5649c73e5517dc9921" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:6b18b9066b4026866ada9a889627cbe676b86f628f27171f3361b348461ca106" },
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfpex/0.4.1/gfpex-0.4.1-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:df7030a6718998be87ccb7e79a142cc16d269f5c0777c095c783696273a08fe4" },
+    { url = "https://files.pythonhosted.org/packages/8e/79/2ab253fdb29760085ac3a2a69071932c49dfc19eaf37da0a0ec2dc0f1285/gfpex-0.5.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:739fd892e07c95a6e0158a2f71b89c02c041344ec4cd3e623b367e29cbc5bc2a", size = 2565315, upload-time = "2026-12-15T17:47:21.216Z" },
+    { url = "https://files.pythonhosted.org/packages/61/f1/aa471e8d25d421fd94bd42fdc664b95505470d51691f3a0a654060ee5733/gfpex-0.5.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:8a51145201878a6f086a74d623fca13d7d510dd184e507fdc5a870e0ff6cd574", size = 2377594, upload-time = "2026-12-15T17:47:23.183Z" },
+    { url = "https://files.pythonhosted.org/packages/06/6f/3b72764d17286aa423e1f5b7301d0122ddd159d41aefedc2200d8fc17fb2/gfpex-0.5.0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:8869294e38bb6c67cc6ca6eeb998d6e3d5e9cc4b24c1eb6bdaa242d170ebfc43", size = 4249778, upload-time = "2026-12-15T17:47:24.774Z" },
+    { url = "https://files.pythonhosted.org/packages/de/99/117dfb8601b286ccd9f819f47f93150711abc8cbb4b7bbbe2648504f67ae/gfpex-0.5.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:937b1e3d126eeed336eab2c3f8570605078d1afc5eb230f988433084cbd300c9", size = 4717197, upload-time = "2026-12-15T17:47:26.405Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/24/a3c8bef5f3d1f6549824192e0c3f3a84572ba76d3bf24041243e8faabccf/gfpex-0.5.0-cp312-cp312-win_amd64.whl", hash = "sha256:ddd0f1d9ba5d482990b8362da4a054156a28461f4ef5e33759b72fbb8cc8b50a", size = 2274702, upload-time = "2026-12-15T17:47:28.59Z" },
+    { url = "https://files.pythonhosted.org/packages/51/f7/36e856f6b509f28a35dee45d11749128bfeb53f4ebef168380ad15d36216/gfpex-0.5.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:a5d1c7a97010f5bbbb62d98d237ae26a7f7820697a01d50dc2be4c82747fd9b1", size = 2554461, upload-time = "2026-12-15T17:47:29.979Z" },
+    { url = "https://files.pythonhosted.org/packages/62/e5/355665058d012a4928103b548235607f49bdbc25e7a2c8db3fb05938d9f2/gfpex-0.5.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:65eb48b77afaff981f3b145f8b1189affc6352050ba572d545ca41d94f72b260", size = 2351654, upload-time = "2026-12-15T17:47:31.673Z" },
+    { url = "https://files.pythonhosted.org/packages/58/55/5af3457be26d95a6d686e83bf9d1bb4ddbff636182d68f20abaa643104a0/gfpex-0.5.0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:8f086817520e32ef2eff1d46232d341d974dae4e9b0cee0fbec89b0644513159", size = 4367236, upload-time = "2026-12-15T17:47:33.078Z" },
+    { url = "https://files.pythonhosted.org/packages/02/c9/8d8c3f87a8b6555586569349710af272486bc34c13036f8c368c4dc19632/gfpex-0.5.0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:151279aff79dc09165756245784b6f09bf09a868bc14f76cbb3fe72fb49e7c7e", size = 4822483, upload-time = "2026-12-15T17:47:34.878Z" },
+    { url = "https://files.pythonhosted.org/packages/91/78/9a80a9f9dac4cf4e6649ffbcf6e517f7d6a7f8de4591f9e478a3542249a4/gfpex-0.5.0-cp313-cp313-win_amd64.whl", hash = "sha256:d28bb11338f496bb03fffa3b70a0790752775804358a00e2c7749f6531e0c174", size = 2247583, upload-time = "2026-12-15T17:47:36.255Z" },
+    { url = "https://files.pythonhosted.org/packages/72/0f/31c3d67dfd32bff12acc9237a4485c719a0f4720c3c6c4adf8fbb5977ccf/gfpex-0.5.0-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:615f562d080fb38f85e5d26640491cb605c7ca919328562927debdac78b700b3", size = 2598018, upload-time = "2026-12-15T17:47:37.439Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/3c/0ee55301bc3a587183f463400260047a37c234b88130d4332d5fb58410db/gfpex-0.5.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:862aca6bcbb5bb95c2f164cf40817f39840e27ff14f83bb02eceb78f9fa8fc47", size = 2403448, upload-time = "2026-12-15T17:47:38.858Z" },
+    { url = "https://files.pythonhosted.org/packages/9d/78/7c4b66907c41f8cffd49bacb75511acfa8d5308386290f09777c35ed9860/gfpex-0.5.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:c98065d8778262933070a054b4cb0a1f95a779cef0f064c235b6fbeace7c7440", size = 4459757, upload-time = "2026-12-15T17:47:40.235Z" },
+    { url = "https://files.pythonhosted.org/packages/62/10/10d8b9fa537e5642648381e136fdb8da61a620e326ef3618d52e7aa691ea/gfpex-0.5.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:95c5d8e578d9177b783c4066ad760f39521cfe1ca3e087d2eb92cbd3d3ee2754", size = 4913270, upload-time = "2026-12-15T17:47:41.714Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/9d/f9008accb4c0cab02f9d9bca8c99fa3c37062b73d9c7b3b9eeb0dd707b88/gfpex-0.5.0-cp314-cp314-win_amd64.whl", hash = "sha256:7cfb58bb8a6226fabdf8b9843176724e1c1981f7ea105a3f599cf88ac7c95bb4", size = 2314730, upload-time = "2026-12-15T17:47:43.196Z" },
 ]
 
 [[package]]
 name = "gfschema"
 version = "0.2.0"
-source = { registry = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "protobuf" },
 ]
-sdist = { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfschema/0.2.0/gfschema-0.2.0.tar.gz", hash = "sha256:9fedf281fd93e3a3cf21a6c2418474e84c6a137fca8353175a77f7332bb57e41" }
 wheels = [
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/gfschema/0.2.0/gfschema-0.2.0-py3-none-any.whl", hash = "sha256:ca10c3cd13d6b75fadc8d5020f2a44d3d65cbf8400ab4dd5c08f9041f666855b" },
+    { url = "https://files.pythonhosted.org/packages/0e/fc/ac4863b717d97f553b9f7073dda3439bf53214edcbf8ec07954dcbc90072/gfschema-0.2.0-py3-none-any.whl", hash = "sha256:c6690477cf985ac7ea392df4b0e3cfb98727ccd2f94c4c63b5e9991e33f6d873", size = 38505, upload-time = "2026-12-14T18:54:09.2Z" },
 ]
 
 [[package]]
@@ -3224,11 +3218,18 @@ wheels = [
 
 [[package]]
 name = "oxymorph"
-version = "0.1.0"
-source = { registry = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/simple" }
-sdist = { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/oxymorph/0.1.0/oxymorph-0.1.0.tar.gz", hash = "sha256:b6d71cc3460af8a979514aaf394154b808e5f9c7eb71a8d1acd2503e5fca9b1b" }
+version = "0.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/99/81a5532c9feb1a551d95ec1ef179df090c56a6577deab71a90079c0f20c2/oxymorph-0.0.0.tar.gz", hash = "sha256:4b30b0203adf831edeacf50385950c76a69f49142d7f47b51f3a0723cd448ac3", size = 234752, upload-time = "2026-12-10T20:51:34.013Z" }
 wheels = [
-    { url = "https://api.gdsfactory.com/api/portal/v1/packages/pypi/01660aaf-92f9-42a7-bd2d-0df7de79ce8b/files/oxymorph/0.1.0/oxymorph-0.1.0-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:3f8c98a20255332efb199c788dcbcb44eb47bfc4a767e9f7ba7aa497c236cead" },
+    { url = "https://files.pythonhosted.org/packages/ed/90/a32536804b4b4f6f911e9392fe5e64606c9cfbdb1bb907a9850e7517f3b6/oxymorph-0.0.0-cp39-abi3-macosx_10_12_x86_64.whl", hash = "sha256:0e26a416743cde8cfa4ab55734af20d373a08956a5426b6765ea51071a2ba006", size = 3214087, upload-time = "2026-12-10T20:51:21.635Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/44/a71de01e14a145ccfb23783c0519a9bf366db72aee8177c5da3aa2d78e98/oxymorph-0.0.0-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:2e1f34b6c43a842beb8182b5d5800cd58ed971e31a60093f994eca611896f17f", size = 3104643, upload-time = "2026-12-10T20:51:23.081Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/ca/adf496cdd609a7a4afebcd14461cbb6d505847a9bcedb4d5ce2b1ec953d5/oxymorph-0.0.0-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:20ab9c0ac3105f8e58f164bdc09c710e943748f352f66b88cbb54eef132461a9", size = 4173357, upload-time = "2026-12-10T20:51:24.844Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/56/1d0955435b7565abeb1778cf3f057f9d2e8945c92e2c79380eb62469f7a5/oxymorph-0.0.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:4439dddd54344c72077732029b09bbcd189c1c7b8fa80477872ca3858c614a79", size = 4446511, upload-time = "2026-12-10T20:51:26.304Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/36/1eded1cec86b63ffffa87b5ff8fdfc65922db042801e1d7ece19d4c0ef94/oxymorph-0.0.0-cp39-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:26bae57b6ce57a258d3720e3bb98e7c6d14efbfa9d0bc368d5d2b61d8fe408ca", size = 4346899, upload-time = "2026-12-10T20:51:27.851Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/b8/66d55b7f8e7d16745bc500ee9a7a9b4fc07da24eaeaf7ea1736e3bd87e88/oxymorph-0.0.0-cp39-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:a391496356266b22e27f34ca5fd3d6db402e8dfeb46825efe0f6f6aa9080f3ae", size = 4569035, upload-time = "2026-12-10T20:51:29.443Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/f1/c702ef8746fb9ed1821b391270f24512eeabfd01abac9f61e595f4910212/oxymorph-0.0.0-cp39-abi3-win_amd64.whl", hash = "sha256:735ae0a60e7d855917d4b31866d8173ea6337e883e215e0a3ed50b332766eaba", size = 3124334, upload-time = "2026-12-10T20:51:31.034Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/99/ea99e978127a84f83b8c5f0f06c0f4a2c60eda6ab216692b1aebc2d1af68/oxymorph-0.0.0-cp39-abi3-win_arm64.whl", hash = "sha256:5d8f225b4ecc3da3d64f6d1c80a3174ad8b9626777389048ac4c02250e121f3f", size = 2914266, upload-time = "2026-12-10T20:51:32.429Z" },
 ]
 
 [[package]]

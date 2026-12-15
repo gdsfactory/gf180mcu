@@ -8,12 +8,10 @@ KPEX; the fitting factors are fitted against FasterCap.
 
 ## Installation
 
-gfpex and gfschema are optional: the `pex` extra installs them from the private GDSFactory+ package index
-(`gfp-private` in `pyproject.toml`). Its credentials come from the environment.
+gfpex and gfschema are dependencies of the PDK, installed from PyPI with it:
 
 ```bash
-export UV_INDEX_GFP_PRIVATE_USERNAME=user UV_INDEX_GFP_PRIVATE_PASSWORD=<GF+ API key>
-uv sync --extra pex
+uv sync
 ```
 
 ## Usage
@@ -46,5 +44,4 @@ coarse polygons and has not been refit.
 make test-pex
 ```
 
-The tests skip when gfpex is not installed. In CI, run the manual **Test PEX rules with gfpex** workflow; the repo
-needs the `UV_INDEX_GFP_PRIVATE_USERNAME` and `UV_INDEX_GFP_PRIVATE_PASSWORD` secrets for the private index.
+CI runs them with the rest of the test suite.

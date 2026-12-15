@@ -4,13 +4,11 @@ from __future__ import annotations
 
 from itertools import pairwise
 
-import pytest
+import gfpex
+import gfschema
 
-gfpex = pytest.importorskip("gfpex")
-gfschema = pytest.importorskip("gfschema")
-
-from gf180mcu.layers import LAYER  # noqa: E402
-from gf180mcu.pex.rules import DEFAULT_PEX_RULES_CONFIG as CFG  # noqa: E402
+from gf180mcu.layers import LAYER
+from gf180mcu.pex.rules import DEFAULT_PEX_RULES_CONFIG as CFG
 
 # Carried over unchanged from KPEX (gf-pex gfpexconfg/gf180mcuD.py): the capacitance tables use LVPWELL,
 # which has no LayerInfo. Remove it from here once a LVPWELL layer is added.
