@@ -269,8 +269,8 @@ LAYER_CONNECTIVITY: dict[LayerKey, list[LayerKey]] = connectivity(
 
 # A metal*_pin (n, 2) box in the top cell, named by a text on any datatype of layer n (metal*_label (n, 10)), is a
 # pin on the traced metal (n, 0). Pin layers are logical, never traced.
-# TODO(gflvs#216): the foundry cells (tests/lvs_data/ref_sc_INV_X1_7T5P0.gds, rm1.gds) label metal1_label (34, 10)
-# on the metal with no metal1_pin box; gflvs reads only pins with a pin polygon, so those labels are not pins.
+# The foundry cells (tests/lvs_data/ref_sc_INV_X1_7T5P0.gds, rm1.gds) label metal1_label (34, 10) on the metal with
+# no metal1_pin box; gflvs reads only pins with a pin polygon, so those labels are not pins.
 PIN_LAYERS: tuple[PdkLayer, ...] = tuple(
     PdkLayer(*key(getattr(LAYER, f"{metal}_pin")), LayerPurpose.PIN)
     for metal in ("metal1", "metal2", "metal3", "metal4", "metal5", "metaltop")
