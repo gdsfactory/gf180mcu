@@ -6,7 +6,6 @@ requires = ["setuptools>=77"]
 
 [dependency-groups]
 dev = [
-  "gdsfactoryplus>=1.8.20",
   "pre-commit",
   "pytest",
   "pytest-cov",
@@ -46,6 +45,7 @@ docs = [
   "zensical>=0.0.40,<0.2.0",
   "rich"
 ]
+gdsfactoryplus = ["gdsfactoryplus>=1.8.20"]
 tests = ["pytest", "pytest-cov"]
 
 [tool.codespell]
@@ -173,3 +173,9 @@ start_string = "<!-- towncrier release notes start -->\n"
 template = ".changelog.d/changelog_template.jinja"
 title_format = "## [{version}](https://github.com/gdsfactory/gf180mcu/releases/tag/v{version}) - {project_date}"
 underlines = ["", "", ""]
+
+[tool.uv]
+# vlsir (via gdsfactoryplus -> vlsirtools) caps protobuf<5, which resolves to 4.25.9 (CVE-2026-0994, Trivy HIGH).
+# The gdsfactoryplus extra is still in uv.lock, so keep this override until vlsir lifts the cap.
+exclude-newer = "7 days"
+override-dependencies = ["protobuf>=5.29.6,<6"]
