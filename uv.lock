@@ -1268,7 +1268,6 @@ tests = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "gf180mcu", extra = ["gdsfactoryplus"] },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1296,7 +1295,6 @@ provides-extras = ["docs", "gdsfactoryplus", "tests"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "gf180mcu", extras = ["gdsfactoryplus"] },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },

@@ -23,8 +23,10 @@ def test_pyproject_declares_gfp_only_as_opt_in_extra() -> None:
         if name != "gdsfactoryplus":
             assert not _has_gfp(reqs), name
     dev = PYPROJECT["dependency-groups"]["dev"]
-    assert f"{DIST}[gdsfactoryplus]" in dev
+    assert f"{DIST}[gdsfactoryplus]" not in dev
     assert not _has_gfp(dev)
+    for group, reqs in PYPROJECT["dependency-groups"].items():
+        assert not _has_gfp(reqs), group
 
 
 def test_other_extras_export_without_gfp() -> None:
@@ -40,6 +42,22 @@ def test_other_extras_export_without_gfp() -> None:
             "--no-hashes",
             "--no-emit-project",
         ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    bad = [
+        ln
+        for ln in out.splitlines()
+        if ln.lower().startswith(("gdsfactoryplus", "gsim"))
+    ]
+    assert not bad, bad
+
+
+def test_default_closure_exports_without_gfp() -> None:
+    out = subprocess.run(
+        ["uv", "export", "--frozen", "--no-hashes", "--no-emit-project"],
         cwd=ROOT,
         capture_output=True,
         text=True,
