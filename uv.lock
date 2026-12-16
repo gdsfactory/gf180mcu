@@ -1251,6 +1251,9 @@ docs = [
     { name = "rich" },
     { name = "zensical" },
 ]
+gdsfactoryplus = [
+    { name = "gdsfactoryplus" },
+]
 tests = [
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1258,7 +1261,7 @@ tests = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "gdsfactoryplus" },
+    { name = "gf180mcu", extra = ["gdsfactoryplus"] },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1270,6 +1273,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "gdsfactory", specifier = ">=9.45,<=9.51" },
+    { name = "gdsfactoryplus", marker = "extra == 'gdsfactoryplus'", specifier = ">=1.8.20" },
     { name = "jupyter", marker = "extra == 'docs'" },
     { name = "kwasm", marker = "extra == 'docs'", specifier = "==0.3.3" },
     { name = "mkdocs-material", marker = "extra == 'docs'" },
@@ -1281,11 +1285,11 @@ requires-dist = [
     { name = "rich", marker = "extra == 'docs'" },
     { name = "zensical", marker = "extra == 'docs'", specifier = ">=0.0.40,<0.2.0" },
 ]
-provides-extras = ["docs", "tests"]
+provides-extras = ["gdsfactoryplus", "docs", "tests"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "gdsfactoryplus", specifier = ">=1.8.20" },
+    { name = "gf180mcu", extras = ["gdsfactoryplus"] },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },

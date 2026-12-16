@@ -6,7 +6,7 @@ requires = ["setuptools>=77"]
 
 [dependency-groups]
 dev = [
-  "gdsfactoryplus>=1.8.20",
+  "gf180mcu[gdsfactoryplus]",
   "pre-commit",
   "pytest",
   "pytest-cov",
@@ -46,6 +46,7 @@ docs = [
   "zensical>=0.0.40,<0.2.0",
   "rich"
 ]
+gdsfactoryplus = ["gdsfactoryplus>=1.8.20"]
 tests = ["pytest", "pytest-cov"]
 
 [tool.codespell]

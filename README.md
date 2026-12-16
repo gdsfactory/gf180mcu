@@ -39,8 +39,11 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 Use python 3.11, 3.12 or 3.13. We recommend [VSCode](https://code.visualstudio.com/) as an IDE.
 
 ```
-uv pip install gf180mcu --upgrade
+uv pip install gf180mcu --upgrade      # the PDK; never installs gdsfactoryplus
+uv pip install "gf180mcu[gdsfactoryplus]"  # opt-in: GDSFactory+ integration (proprietary SDK, Python 3.12 wheels)
 ```
+
+The same works with plain `pip install gf180mcu` / `pip install "gf180mcu[gdsfactoryplus]"`. gdsfactoryplus is an opt-in extra; a plain install never pulls it.
 
 Then you need to restart Klayout to make sure the new technology installed appears.
 
@@ -54,6 +57,8 @@ cd gf180
 uv venv --python 3.12
 uv sync --extra docs
 ```
+
+`uv sync` (or `make install`) installs the dev group, which pulls the `gdsfactoryplus` extra for the GF+ CI tooling (`gfp`).
 
 ## Documentation
 
