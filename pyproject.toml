@@ -178,4 +178,5 @@ underlines = ["", "", ""]
 [tool.uv]
 # vlsir (via gdsfactoryplus -> vlsirtools) caps protobuf<5, which resolves to 4.25.9 (CVE-2026-0994, Trivy HIGH).
 # The extra now sits in the default dev group, so Trivy scans it. Override until vlsir lifts the cap.
+exclude-newer = "7 days"
 override-dependencies = ["protobuf>=5.29.6,<6"]
