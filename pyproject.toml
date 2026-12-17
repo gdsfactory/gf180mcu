@@ -25,7 +25,11 @@ classifiers = [
   "Operating System :: OS Independent"
 ]
 dependencies = [
-  "gdsfactory>=9.45,<=9.51"
+  "gdsfactory>=9.45,<=9.51",
+  "gflvs>=0.4.1",
+  "gfpex>=0.5.0",
+  "gfschema>=0.2.0",
+  "oxymorph"
 ]
 description = "GlobalFoundries 180nm MCU"
 keywords = ["cmos", "eda", "gdsfactory", "gf180mcu", "globalfoundries", "pdk", "python"]
@@ -47,6 +51,8 @@ docs = [
   "rich"
 ]
 tests = ["pytest", "pytest-cov"]
+# inverter design tutorial (notebooks/inverter_design_tutorial.ipynb): schematic, simulation, DRC, LVS, PEX
+tutorial = ["fabcheck", "vacask-bin", "pandas", "matplotlib", "jupyter", "nbconvert[webpdf]"]
 
 [tool.codespell]
 ignore-words-list = "inout,ags,souce,te,hepl,deivces,accomodate"
@@ -79,6 +85,7 @@ strict = true
 [tool.pytest.ini_options]
 # addopts = --tb=no
 addopts = '--tb=short'
+markers = ["slow: long-running tests (deselect with -m 'not slow')"]
 norecursedirs = ["extra/*.py", 'gf180/cells/klayout/*.py']
 python_files = ["gf180/*.py", "notebooks/*.ipynb", "tests/*.py"]
 testpaths = ["tests"]
@@ -173,3 +180,15 @@ start_string = "<!-- towncrier release notes start -->\n"
 template = ".changelog.d/changelog_template.jinja"
 title_format = "## [{version}](https://github.com/gdsfactory/gf180mcu/releases/tag/v{version}) - {project_date}"
 underlines = ["", "", ""]
+
+[tool.uv]
+# 7-day dependency cooldown (semgrep uv-missing-dependency-cooldown).
+exclude-newer = "7 days"
+# Admit the sign-off engines' 2026-12-15 PyPI releases during the cooldown; remove after 2026-12-22.
+exclude-newer-package = { gflvs = "2026-12-16T00:00:00Z", gfpex = "2026-12-16T00:00:00Z", gfschema = "2026-12-16T00:00:00Z", oxymorph = "2026-12-16T00:00:00Z" }
+# gflvs needs protobuf>=7.35.1 (gfschema) and numpy>=2.5.1. These lift vlsir's protobuf cap and tidy3d's numpy<2.5 cap for the whole project; protobuf>=7.36
+# also covers CVE-2026-0994.
+override-dependencies = ["protobuf>=7.36", "numpy>=2.5.1"]
+
+[tool.uv.sources]
+gf180mcu = { workspace = true }

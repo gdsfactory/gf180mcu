@@ -1,5 +1,6 @@
 """Cells."""
 
+from .bulk_tap import *
 from .cap_mim import *
 from .cap_mos import *
 from .diode import *
