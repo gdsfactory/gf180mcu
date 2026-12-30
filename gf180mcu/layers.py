@@ -1,6 +1,6 @@
 import gdsfactory as gf
 from gdsfactory.technology import LayerLevel, LayerMap, LayerStack
-from gdsfactory.typings import Layer
+from gdsfactory.typings import ConnectivitySpec, Layer
 
 from gf180mcu.config import PATH
 
@@ -417,6 +417,18 @@ def get_layer_stack(
 
 # Create default layer stack instance
 LAYER_STACK = get_layer_stack()
+
+# Metal/via connectivity chains for netlist extraction.
+# comp and poly2 are intentionally omitted: they are device bodies and tracing
+# them would short source and drain.
+connectivity: list[ConnectivitySpec] = [
+    ("contact", "metal1"),
+    ("metal1", "via1", "metal2"),
+    ("metal2", "via2", "metal3"),
+    ("metal3", "via3", "metal4"),
+    ("metal4", "via4", "metal5"),
+    ("metal5", "via5", "metaltop"),
+]
 
 if __name__ == "__main__":
     LAYER_VIEWS.to_lyp(PATH.lyp)
