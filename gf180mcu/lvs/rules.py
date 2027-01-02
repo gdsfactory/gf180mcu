@@ -53,6 +53,7 @@ from gfschema import (
 )
 
 from gf180mcu.layers import LAYER
+from gf180mcu.layers import connectivity as PDK_CONNECTIVITY
 
 # ── Flags ───────────────────────────────────────────────────────────
 ENABLE_ELECTRICAL_TRACING = (
@@ -251,20 +252,11 @@ RES_RING_REACH = 3.0  # resistor body → guard-ring comp
 RES_EDGE = 0.01  # resistor head grown into the body: a strip as long as the body width
 METAL_RES_HEAD = 0.5  # metal*_res marker → metal head beyond it
 
-# Tracer connectivity. The PDK has no Python `connectivity`; chains come from the gf180mcu KLayout LVS deck
-# (gf180mcu.lvs:1061-1084, 1256-1266).
-# TODO(https://github.com/gdsfactory/gf180mcu/issues/204): gf180mcu PDK lacks a Python `connectivity` list.
+# Tracer connectivity derived from the PDK `connectivity` chains (gf180mcu.lvs:1061-1084, 1256-1266).
+# comp/poly2 are not traced (device bodies) and fusetop–via2–metal3 (deck MIM-A) is not traced
+# (fusetop is a cap plate; the MIM top terminal binds on metal3).
 LAYER_CONNECTIVITY: dict[LayerKey, list[LayerKey]] = connectivity(
-    [
-        # comp/poly2 not traced: device bodies, would short S/D and resistor heads in any parent cell
-        (LAYER.contact, LAYER.metal1),
-        (LAYER.metal1, LAYER.via1, LAYER.metal2),
-        (LAYER.metal2, LAYER.via2, LAYER.metal3),
-        (LAYER.metal3, LAYER.via3, LAYER.metal4),
-        (LAYER.metal4, LAYER.via4, LAYER.metal5),
-        (LAYER.metal5, LAYER.via5, LAYER.metaltop),
-        # fusetop–via2–metal3 (deck MIM-A) not traced: fusetop is a cap plate; the MIM top terminal binds on metal3
-    ]
+    tuple(getattr(LAYER, name) for name in chain) for chain in PDK_CONNECTIVITY
 )
 
 # A metal*_pin (n, 2) box in the top cell, named by a text on any datatype of layer n (metal*_label (n, 10)), is a

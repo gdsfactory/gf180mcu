@@ -8,6 +8,7 @@ from gf180mcu.layers import (
     LAYER_STACK,
     LAYER_VIEWS,
     LayerMap,
+    connectivity,
     get_layer_stack,
     layer,
 )
@@ -20,6 +21,7 @@ __all__ = [
     "PATH",
     "LayerMap",
     "cells",
+    "connectivity",
     "fixed",
     "get_layer_stack",
     "layer",
@@ -39,5 +41,6 @@ PDK = Pdk(
     layer_stack=LAYER_STACK,
     cross_sections=cross_sections,
     routing_strategies=routing_strategies,
+    connectivity=connectivity,
 )
 PDK.activate()

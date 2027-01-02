@@ -54,6 +54,27 @@ def test_default_config_builds() -> None:
     assert isinstance(rules.DEFAULT_LVS_CONFIG, gflvs.LvsConfig)
 
 
+def test_pdk_connectivity() -> None:
+    """PDK defines the metal/via connectivity chains and matches LVS LAYER_CONNECTIVITY."""
+    assert PDK.connectivity is not None
+    assert list(PDK.connectivity) == [
+        ("contact", "metal1"),
+        ("metal1", "via1", "metal2"),
+        ("metal2", "via2", "metal3"),
+        ("metal3", "via3", "metal4"),
+        ("metal4", "via4", "metal5"),
+        ("metal5", "via5", "metaltop"),
+    ]
+    all_layers = {layer for chain in PDK.connectivity for layer in chain}
+    assert "comp" not in all_layers
+    assert "poly2" not in all_layers
+    for name in all_layers:
+        assert hasattr(LAYER, name)
+    assert rules.LAYER_CONNECTIVITY == rules.connectivity(
+        tuple(getattr(LAYER, name) for name in chain) for chain in PDK.connectivity
+    )
+
+
 def test_connectivity_symmetric() -> None:
     """Every connectivity edge is listed in both directions."""
     assert all(
